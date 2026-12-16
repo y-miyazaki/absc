@@ -1,6 +1,6 @@
 module github.com/y-miyazaki/absc
 
-go 1.27.5
+go 1.27.4
 
 require (
 	github.com/aws/aws-sdk-go-v2 v1.49.1
