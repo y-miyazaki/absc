@@ -265,9 +265,9 @@ func TestAccountIDFromARN(t *testing.T) {
 	}
 }
 
+// TestFetchAccountName replaces package-level dependencies (newAccountClient), so
+// neither the test nor its subtests may run in parallel.
 func TestFetchAccountName(t *testing.T) {
-	t.Parallel()
-
 	tests := []struct {
 		name       string
 		setupMock  func(*testing.T, *gomock.Controller) AccountInformationAPI
@@ -306,7 +306,6 @@ func TestFetchAccountName(t *testing.T) {
 	for i := range tests {
 		tt := tests[i]
 		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
 			defer restoreCommandDeps()()
 
 			ctrl := gomock.NewController(t)
