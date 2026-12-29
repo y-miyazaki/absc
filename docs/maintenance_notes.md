@@ -150,12 +150,10 @@ If link generation becomes too complex, extract a dedicated exporter-side URL bu
 
 ### Existing Cron-Related Regression Tests
 
-- `TestComputeSchedulerNextInvocation_CronWraparoundMinuteRange`
-- `TestComputeSchedulerNextInvocation_CronWraparoundWeekdayRange`
+- `TestComputeSchedulerNextInvocation` (cron wraparound minute and weekday ranges)
 - `TestBuildOutput_SlotRunIssues_WraparoundMinuteRange_Issue`
 - `TestBuildOutput_SlotRunIssues_WraparoundWeekdayOnWindowDay_Issue`
-- `TestBuildSlots_CronWraparoundHourRange`
-- `TestBuildSlots_CronWraparoundMinuteStepRange`
+- `TestBuildSlots` (cron wraparound hour and minute step ranges)
 
 ### Suggested Additional Tests
 

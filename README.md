@@ -77,8 +77,8 @@ VERSION=v1.0.21 && curl -L https://github.com/y-miyazaki/absc/releases/download/
 
 Notes:
 
-- The release typically ships an `absc-${VERSION}-checksums.txt` file. Verify the checksum before installing in production.
-- For Windows, download the `.zip` asset from the Releases page and extract the `absc.exe` binary.
+- The release typically ships an `checksums.txt` file. Verify the checksum before installing in production.
+- For Windows, download the `.tar.gz` asset from the Releases page and extract the `absc.exe` binary.
 - `go install` is convenient for development. Release tarballs are preferable when you want a pinned binary such as `v1.0.21`.
 
 ### Build from Source
@@ -157,16 +157,18 @@ See [docs/specification.md](docs/specification.md) for the exact timeline window
 
 ```text
 OPTIONS:
-   --profile value             AWS profile to use
-   --region value, -r value    AWS region(s) to use (comma-separated list accepted) (default: "ap-northeast-1")
-   --regions value             Deprecated alias of --region
+   --profile value             AWS profile to use [$AWS_PROFILE, $AWS_DEFAULT_PROFILE]
+   --region value, -r value    AWS region(s) to use (comma-separated list accepted) (default: "ap-northeast-1") [$AWS_DEFAULT_REGION]
    --timezone value            IANA timezone (default: "UTC")
    --output-dir value, -D      Output base directory (default: "./output")
   --days-ago value            Calendar day offset (0=today, 1=yesterday) (default: 1)
    --max-concurrency value     Max concurrent resource collectors (default: 5)
     --max-results value         Max executions/jobs per target (default: 144)
    --account-name              Resolve account display name via account:GetAccountInformation (default: false)
+   --include-non-slot-runs     Include runs that do not match a slot (default: false)
+   --timeout value             Maximum total execution time (default: 10m0s)
    --help, -h                  show help
+   --version, -v               print the version
 ```
 
 ## Collected Data
@@ -287,7 +289,7 @@ For normal ABSC usage, it is safer to start with a single base policy like this:
     {
       "Sid": "ReadScheduleDefinitionsAndAccountMetadata",
       "Effect": "Allow",
-      "Action": ["account:GetAccountInformation", "sts:GetCallerIdentity", "events:ListRules", "events:ListTargetsByRule", "scheduler:ListSchedules", "scheduler:GetSchedule"],
+      "Action": ["account:GetAccountInformation", "sts:GetCallerIdentity", "events:ListRules", "events:ListTargetsByRule", "scheduler:ListSchedules", "scheduler:GetSchedule", "ec2:DescribeInstances"],
       "Resource": "*"
     },
     {
@@ -323,7 +325,7 @@ Notes:
 - `account:GetAccountInformation` is used to resolve the account display name shown as `accountName(accountID)` in generated HTML and error pages. This API is only called when `--account-name` is enabled.
 - `account:GetAccountInformation` is only needed when `--account-name` is passed. You can omit it from the policy if you do not use this flag.
 - If you run ABSC from CI/CD or an assumed role and want account display names, add `account:GetAccountInformation` to that role and pass `--account-name`.
-- `cloudtrail:LookupEvents` is only needed for ECS backfill when stopped-task history is outside ECS API retention.
+- `cloudtrail:LookupEvents` is used for ECS backfill, EC2/RDS/Redshift request history, and non-primary actions.
 - If you do not use run enrichment, the second policy block is not required.
 - You can scope resources more tightly per service where IAM supports resource-level restrictions.
 

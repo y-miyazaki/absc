@@ -22,7 +22,7 @@ The following constants are applied when a flag is omitted.で
 
 | Flag                      | Default          | Notes                                   |
 | ------------------------- | ---------------- | --------------------------------------- |
-| `--region`                | `ap-northeast-1` | Any single valid region                 |
+| `--region`                | `ap-northeast-1` | Comma-separated region list             |
 | `--timezone`              | `UTC`            | IANA location name                      |
 | `--days-ago`              | `1`              | Integer, must be `>= 0`                 |
 | `--max-concurrency`       | `5`              | Bounded semaphore size                  |
@@ -30,6 +30,7 @@ The following constants are applied when a flag is omitted.で
 | `--output-dir`            | `./output`       | Relative path is allowed                |
 | `--timeout`               | `10m`            | Applies to full run including AWS calls |
 | `--include-non-slot-runs` | `false`          | See Run Alignment section               |
+| `--account-name`          | `false`          | Resolves the account display name       |
 
 `--max-results` defaults to 144 because it matches `SlotsPerDay`. One run per slot is the natural upper bound under normal schedule conditions.
 
@@ -108,7 +109,7 @@ Observable target kinds that support run enrichment are defined in the `observab
 - `redshift`
 - `stepfunctions`
 
-For all other target kinds, the schedule is displayed with empty runs. The `run_in_slot_category` field is set to `not_observable_target` in that case.
+`ec2` and `rds` runs are also collected and shown. For all target kinds outside the list above, the `run_in_slot_category` field is set to `not_observable_target` in that case.
 
 Run enrichment is action-capability based for known target kinds.
 

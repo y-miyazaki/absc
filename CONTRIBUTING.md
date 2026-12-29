@@ -94,7 +94,7 @@ git commit -m "feat: add support for AWS Service X
 bash scripts/go/validate.sh
 
 # Run validation for a focused directory while iterating
-bash scripts/go/validate.sh -f ./internal/aws/resources/runs
+bash scripts/go/validate.sh ./internal/aws/resources/runs
 ```
 
 ### Run Specific Tests
@@ -104,7 +104,7 @@ bash scripts/go/validate.sh -f ./internal/aws/resources/runs
 go test ./internal/aws/resources/
 
 # Run a specific test function
-go test -run TestEC2Collector ./internal/aws/resources/
+go test -run TestEC2Collector ./internal/aws/resources/runs/
 ```
 
 ### Testing with Real AWS Resources
@@ -115,7 +115,7 @@ export AWS_PROFILE=your-test-profile
 export AWS_DEFAULT_REGION=ap-northeast-1
 
 # Run the tool
-go run cmd/absc/main.go -c ec2,s3 -v
+go run ./cmd/absc --region ap-northeast-1
 ```
 
 ## Code Style
@@ -232,14 +232,11 @@ func (c *exampleCollector) runsFromCloudTrailEvent(event *cloudtrailtypes.Event,
 ├── cmd/absc/              # Main application entry point
 ├── internal/
 │   ├── aws/             # AWS client and resource collectors
-│   │   ├── resources/   # Service-specific collectors
-│   │   └── helpers/     # Helper functions
-│   ├── exporter/        # Output formatters (CSV, HTML)
-│   ├── logger/          # Logging utilities
-│   └── validation/      # Input validation
+│   │   └── resources/   # Service-specific collectors
+│   ├── exporter/        # Output formatters (JSON, HTML, CSV)
+│   └── helpers/         # Helper functions
 ├── docs/                # Documentation
-├── scripts/             # Build and utility scripts
-└── test/                # Test helpers and fixtures
+└── scripts/             # Build and utility scripts
 ```
 
 ## Release Process
@@ -256,14 +253,11 @@ ABSC uses [GoReleaser](https://goreleaser.com/) with GitHub Actions for automate
    - Review and update CHANGELOG
 
 2. **Trigger the release workflow**
-   - Go to GitHub Actions → "cd-wd-go-releaser" workflow
+   - Go to GitHub Actions → "on-cd-wd-go-releaser" workflow
    - Click "Run workflow"
    - Fill in the parameters:
      - **version**: Release version (e.g., `v1.0.21`, `v1.1.0-beta.1`)
-     - **draft**: Create as draft (recommended for review)
-     - **prerelease**: Mark as prerelease (for beta/rc versions)
      - **create_tag**: Automatically create git tag (default: true)
-     - **environment**: Target environment (default: prd)
 
 3. **Verify the release**
    - Check the workflow execution logs
@@ -285,8 +279,8 @@ ABSC uses [GoReleaser](https://goreleaser.com/) with GitHub Actions for automate
 If you prefer manual releases:
 
 ```bash
-# Install aqua tools (including goreleaser)
-aqua i -l
+# Install tools (including goreleaser)
+mise install
 
 # Test release locally (creates snapshot)
 goreleaser release --snapshot --clean
