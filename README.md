@@ -231,6 +231,8 @@ output/
 └── {account-id}/
   └── schedules/
         ├── index.html
+        ├── errors.html
+        ├── slot_run_issues.csv
         ├── schedules.json
         └── assets/
             └── icons/
@@ -370,7 +372,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.26.8"
+          go-version: "1.27.4"
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:

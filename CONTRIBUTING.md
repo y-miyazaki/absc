@@ -48,7 +48,7 @@ git remote add upstream https://github.com/y-miyazaki/absc.git
 go mod download
 
 # Install development tools
-go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 ```
 
 ## Development Workflow
@@ -221,7 +221,7 @@ type exampleCollector struct{}
 func (*exampleCollector) Service() string { return "example" }
 
 func (c *exampleCollector) runsFromCloudTrailEvent(event *cloudtrailtypes.Event, since time.Time) []cloudTrailActionRun {
-    return genericCloudTrailRunsFromEvent(event, since, exampleCloudTrailRequestResourceKeys, nil, nil)
+    return genericCloudTrailRunsFromEvent(event, since, exampleCloudTrailRequestResourceKeys)
 }
 ```
 
@@ -248,7 +248,7 @@ ABSC uses [GoReleaser](https://goreleaser.com/) with GitHub Actions for automate
 #### Creating a New Release
 
 1. **Prepare the release**
-   - Ensure all changes are merged to `develop` branch
+   - Ensure all changes are merged to `main` branch
    - Update version in relevant files if needed
    - Review and update CHANGELOG
 

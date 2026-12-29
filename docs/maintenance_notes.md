@@ -64,7 +64,7 @@ Collector call sites should use [collector.Service()](../internal/aws/resources/
 
 When adding support for a new target service (e.g., "target-service"):
 
-1. **Create collector** (e.g., `target_service.go`) implementing `runCollector` interface.
+1. **Create collector** (e.g., `target_service.go`) implementing `RunCollector` interface.
 2. **Use `getCachedRunsForCollector(...)`** in `Collect()` to reuse service-keyed caches.
 3. **Register collector** in [resolver.go](../internal/aws/resources/runs/resolver.go) registrations.
 4. **Add tests** following [collector_lambda_test.go](../internal/aws/resources/runs/collector_lambda_test.go) pattern.
@@ -75,7 +75,7 @@ When adding support for a new target service (e.g., "target-service"):
 Use this checklist to avoid partial implementations when introducing a new scheduler target service.
 
 1. **Runs collector**: add `collector_<service>.go` in [internal/aws/resources/runs](../internal/aws/resources/runs) and register it in [internal/aws/resources/runs/resolver.go](../internal/aws/resources/runs/resolver.go).
-2. **Target hints**: if CloudTrail filtering needs IDs, add fields to `runs.TargetHints` in [internal/aws/resources/runs/resolver.go](../internal/aws/resources/runs/resolver.go) and populate them from scheduler input.
+2. **Target hints**: if CloudTrail filtering needs IDs, add fields to `core.TargetHints` (aliased as `runs.TargetHints`) in [internal/aws/resources/core/types.go](../internal/aws/resources/core/types.go) and populate them from scheduler input.
 3. **Scheduler resolver**: add/extend service entry in `schedulerSDKResolvers` in [internal/aws/resources/scheduler.go](../internal/aws/resources/scheduler.go) (`runTarget` and `displayName`).
 4. **Target classification**: update kind/service/action detection in [internal/aws/resources/utils.go](../internal/aws/resources/utils.go) so schedules are routed to the right collector.
 5. **Exporter display/linking**: add UI behavior and console URL mapping in [internal/exporter/html_template.html](../internal/exporter/html_template.html) when required.
