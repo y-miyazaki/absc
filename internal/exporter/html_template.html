@@ -891,6 +891,21 @@
                 return [...new Set(arr)];
             }
 
+            // Escape a value before concatenating it into innerHTML.
+            function escapeHTML(value) {
+                return String(value).replace(
+                    /[&<>"']/g,
+                    (c) =>
+                        ({
+                            "&": "&amp;",
+                            "<": "&lt;",
+                            ">": "&gt;",
+                            '"': "&quot;",
+                            "'": "&#39;",
+                        })[c],
+                );
+            }
+
             function loadSettings() {
                 try {
                     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
@@ -1025,15 +1040,22 @@
                 );
                 service.innerHTML =
                     '<option value="">all</option>' +
-                    services.map((v) => "<option>" + v + "</option>").join("");
+                    services
+                        .map((v) => "<option>" + escapeHTML(v) + "</option>")
+                        .join("");
                 region.innerHTML =
                     '<option value="">all</option>' +
-                    regions.map((v) => "<option>" + v + "</option>").join("");
+                    regions
+                        .map((v) => "<option>" + escapeHTML(v) + "</option>")
+                        .join("");
                 if (trigger) {
                     trigger.innerHTML =
                         '<option value="">all</option>' +
                         triggers
-                            .map((v) => "<option>" + v + "</option>")
+                            .map(
+                                (v) =>
+                                    "<option>" + escapeHTML(v) + "</option>",
+                            )
                             .join("");
                     trigger.onchange = render;
                 }
@@ -1822,7 +1844,7 @@
                         .sort((a, b) => reasonCounts[b] - reasonCounts[a])
                         .map(
                             (k) =>
-                                (slotIssueReasonLabel[k] || k) +
+                                escapeHTML(slotIssueReasonLabel[k] || k) +
                                 ": " +
                                 reasonCounts[k],
                         )
@@ -1875,9 +1897,9 @@
                                 (d) =>
                                     "<tr>" +
                                     "<td>" +
-                                    d.scheduleName +
+                                    escapeHTML(d.scheduleName) +
                                     '<br><span class="diag-mono">' +
-                                    d.region +
+                                    escapeHTML(d.region) +
                                     "</span></td>" +
                                     "<td>" +
                                     d.missingCount +
@@ -1890,7 +1912,7 @@
                                         : "") +
                                     "</td>" +
                                     "<td>" +
-                                    d.examples.join("<br>") +
+                                    d.examples.map(escapeHTML).join("<br>") +
                                     (d.extraCount > 0
                                         ? '<br><span class="diag-mono">... +' +
                                           d.extraCount +
@@ -2167,17 +2189,25 @@
                                                   '<td style="color:' +
                                                   statusColor(r.status) +
                                                   ';padding:2px 4px">' +
-                                                  displayRunStatus(r.status) +
+                                                  escapeHTML(
+                                                      displayRunStatus(
+                                                          r.status,
+                                                      ),
+                                                  ) +
                                                   "</td>" +
                                                   '<td style="padding:2px 4px">' +
-                                                  (r.start_label ||
-                                                      r.start_at ||
-                                                      "-") +
+                                                  escapeHTML(
+                                                      r.start_label ||
+                                                          r.start_at ||
+                                                          "-",
+                                                  ) +
                                                   "</td>" +
                                                   '<td style="padding:2px 4px">' +
-                                                  (r.end_label ||
-                                                      r.end_at ||
-                                                      "-") +
+                                                  escapeHTML(
+                                                      r.end_label ||
+                                                          r.end_at ||
+                                                          "-",
+                                                  ) +
                                                   "</td>" +
                                                   '<td style="text-align:right;padding:2px 4px">' +
                                                   fmtDur(r.duration_sec) +
@@ -2212,30 +2242,32 @@
                                 : "-";
                             tooltip.innerHTML =
                                 "<b>" +
-                                s.schedule_name +
+                                escapeHTML(s.schedule_name) +
                                 "</b><br/>" +
                                 "state: " +
                                 (s.enabled === false ? "DISABLED" : "ENABLED") +
                                 "<br/>" +
                                 "service: " +
-                                (s.target_service || "Other") +
+                                escapeHTML(s.target_service || "Other") +
                                 "<br/>" +
                                 "target type: " +
-                                targetTypeLabel(s) +
+                                escapeHTML(targetTypeLabel(s)) +
                                 "<br/>" +
                                 "target: " +
-                                targetDisplayName +
+                                escapeHTML(targetDisplayName) +
                                 "<br/>" +
                                 "expression: " +
-                                s.schedule_expression +
+                                escapeHTML(s.schedule_expression) +
                                 "<br/>" +
                                 "expression timezone: " +
-                                (s.schedule_expression_timezone_label ||
-                                    s.schedule_expression_timezone ||
-                                    "UTC") +
+                                escapeHTML(
+                                    s.schedule_expression_timezone_label ||
+                                        s.schedule_expression_timezone ||
+                                        "UTC",
+                                ) +
                                 "<br/>" +
                                 "display timezone: " +
-                                (DATA.timezone || "-") +
+                                escapeHTML(DATA.timezone || "-") +
                                 "<br/>" +
                                 "run in slot: " +
                                 (runInSlotCategoryLabel[
@@ -2243,12 +2275,14 @@
                                 ] || runInSlotCategoryLabel.observable) +
                                 "<br/>" +
                                 "next: " +
-                                (s.next_invocation_label ||
-                                    s.next_invocation_at ||
-                                    "-") +
+                                escapeHTML(
+                                    s.next_invocation_label ||
+                                        s.next_invocation_at ||
+                                        "-",
+                                ) +
                                 "<br/>" +
                                 "slot: " +
-                                currentSlotLabel +
+                                escapeHTML(currentSlotLabel) +
                                 "<br/>" +
                                 "runs in slot (shown): " +
                                 shownRuns.length +
