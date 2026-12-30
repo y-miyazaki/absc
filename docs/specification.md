@@ -147,12 +147,12 @@ ABSC does not derive start or stop duration from CloudTrail alone for these targ
 
 The Build stage produces four files written under `{output-dir}/{account-id}/schedules/`.
 
-| File                  | Content                                                 |
-| --------------------- | ------------------------------------------------------- |
-| `index.html`          | Self-contained schedule timeline viewer                 |
-| `schedules.json`      | Machine-readable JSON payload                           |
-| `errors.html`         | HTML table of soft errors keyed by service and region   |
-| `slot_run_issues.csv` | CSV rows for each slot issue (see Slot Issue Detection) |
+| File                  | Content                                                                                                                                |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.html`          | Self-contained schedule timeline viewer                                                                                                |
+| `schedules.json`      | Machine-readable JSON payload                                                                                                          |
+| `errors.html`         | HTML table of soft errors keyed by service and region                                                                                  |
+| `slot_run_issues.csv` | CSV rows for each slot issue (see Slot Issue Detection); a value that a spreadsheet would run as a formula gets a leading single quote |
 
 The JSON schema version is `1.0`. This value is stored in the `version` field of the output.
 

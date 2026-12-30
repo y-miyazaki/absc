@@ -894,3 +894,51 @@ func TestWriteOutput(t *testing.T) {
 		})
 	}
 }
+
+func TestWriteSlotRunIssuesCSV_EscapesFormula(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "issues.csv")
+	out := &Output{Schedules: []Schedule{{
+		ID: "id-1", ScheduleName: "=1+1", Region: "us-east-1", TargetService: "ecs",
+		SlotRunIssues: []SlotRunIssue{{SlotIndex: 1, SlotLabel: "00:10", Reason: "NO_RUN_IN_WINDOW"}},
+	}}}
+
+	if err := WriteSlotRunIssuesCSV(path, out); err != nil {
+		t.Fatalf("WriteSlotRunIssuesCSV() error = %v", err)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read csv: %v", err)
+	}
+	if want := "id-1,'=1+1,us-east-1,ecs,1,00:10,NO_RUN_IN_WINDOW,false\n"; !strings.HasSuffix(string(b), want) {
+		t.Fatalf("csv = %q, want suffix %q", b, want)
+	}
+}
+
+func TestEscapeCSVFormula(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		want  string
+	}{
+		{name: "empty", value: "", want: ""},
+		{name: "plain text", value: "web=1", want: "web=1"},
+		{name: "formula", value: `=HYPERLINK("https://example.com")`, want: `'=HYPERLINK("https://example.com")`},
+		{name: "plus", value: "+cmd", want: "'+cmd"},
+		{name: "minus", value: "-cmd", want: "'-cmd"},
+		{name: "at", value: "@SUM(A1)", want: "'@SUM(A1)"},
+		{name: "tab", value: "\t=1", want: "'\t=1"},
+		{name: "carriage return", value: "\r=1", want: "'\r=1"},
+		{name: "line feed", value: "\n=1", want: "'\n=1"},
+		{name: "lone minus", value: "-", want: "-"},
+		{name: "negative number", value: "-1", want: "-1"},
+		{name: "signed decimal", value: "+1.5", want: "+1.5"},
+		{name: "number followed by a formula", value: "-1+cmd", want: "'-1+cmd"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := escapeCSVFormula(tt.value); got != tt.want {
+				t.Fatalf("escapeCSVFormula(%q) = %q, want %q", tt.value, got, tt.want)
+			}
+		})
+	}
+}
