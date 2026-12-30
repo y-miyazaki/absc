@@ -15,7 +15,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/glue v1.181.2
 	github.com/aws/aws-sdk-go-v2/service/scheduler v1.29.3
 	github.com/aws/aws-sdk-go-v2/service/sfn v1.55.3
-	github.com/urfave/cli/v3 v3.16.1
+	github.com/urfave/cli/v3 v3.16.2
 	github.com/y-miyazaki/go-common v0.11.4
 	go.uber.org/mock v0.6.0
 )
