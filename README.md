@@ -78,6 +78,7 @@ VERSION=v1.0.21 && curl -L https://github.com/y-miyazaki/absc/releases/download/
 Notes:
 
 - The release typically ships an `checksums.txt` file. Verify the checksum before installing in production.
+- `checksums.txt` is signed with cosign (keyless); the signature bundle is `checksums.txt.sigstore.json`. Each archive also has an SBOM (`<archive>.sbom.json`).
 - For Windows, download the `.tar.gz` asset from the Releases page and extract the `absc.exe` binary.
 - `go install` is convenient for development. Release tarballs are preferable when you want a pinned binary such as `v1.0.21`.
 
@@ -156,19 +157,19 @@ See [docs/specification.md](docs/specification.md) for the exact timeline window
 ### Command-Line Options
 
 ```text
-OPTIONS:
-   --profile value             AWS profile to use [$AWS_PROFILE, $AWS_DEFAULT_PROFILE]
-   --region value, -r value    AWS region(s) to use (comma-separated list accepted) (default: "ap-northeast-1") [$AWS_DEFAULT_REGION]
-   --timezone value            IANA timezone (default: "UTC")
-   --output-dir value, -D      Output base directory (default: "./output")
-  --days-ago value            Calendar day offset (0=today, 1=yesterday) (default: 1)
-   --max-concurrency value     Max concurrent resource collectors (default: 5)
-    --max-results value         Max executions/jobs per target (default: 144)
-   --account-name              Resolve account display name via account:GetAccountInformation (default: false)
-   --include-non-slot-runs     Include runs that do not match a slot (default: false)
-   --timeout value             Maximum total execution time (default: 10m0s)
-   --help, -h                  show help
-   --version, -v               print the version
+GLOBAL OPTIONS:
+   --profile string                AWS profile to use [$AWS_PROFILE, $AWS_DEFAULT_PROFILE]
+   --region string, -r string      AWS region(s) to use (comma-separated list accepted) (default: "ap-northeast-1") [$AWS_DEFAULT_REGION]
+   --timezone string               IANA timezone (default: "UTC")
+   --output-dir string, -D string  Output base directory (default: "./output")
+   --days-ago int                  Calendar day offset (0=today, 1=yesterday) (default: 1)
+   --max-concurrency int           Max concurrent resource collectors (default: 5)
+   --max-results int               Max executions/jobs per target (default: 144)
+   --include-non-slot-runs         Include runs that do not overlap scheduled slots in output
+   --account-name                  Resolve account display name via account:GetAccountInformation
+   --timeout duration              Overall command timeout (default: 10m0s)
+   --help, -h                      show help
+   --version, -v                   print the version
 ```
 
 ## Collected Data
@@ -253,7 +254,9 @@ output/
 `index.html` is a self-contained timeline viewer backed by the same JSON payload. It provides:
 
 - Account metadata shown as `accountName(accountID)` when available
-- Service and region filters
+- Schedule name search, and filters for service, region, trigger type, and run status (failed/completed)
+- Option to hide disabled schedules, and settings for column visibility and width
+- Slot/run issue diagnostics with links to `slot_run_issues.csv` and `errors.html`
 - Trigger type column showing Cron expression or Event rule name
 - Sticky schedule name column
 - 10-minute slots across a 24-hour window

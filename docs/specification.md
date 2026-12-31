@@ -18,19 +18,19 @@ Collect  →  Build  →  Export
 
 ## CLI Defaults
 
-The following constants are applied when a flag is omitted.で
+The following constants are applied when a flag is omitted.
 
-| Flag                      | Default          | Notes                                   |
-| ------------------------- | ---------------- | --------------------------------------- |
-| `--region`                | `ap-northeast-1` | Comma-separated region list             |
-| `--timezone`              | `UTC`            | IANA location name                      |
-| `--days-ago`              | `1`              | Integer, must be `>= 0`                 |
-| `--max-concurrency`       | `5`              | Bounded semaphore size                  |
-| `--max-results`           | `144`            | Equals `SlotsPerDay`                    |
-| `--output-dir`            | `./output`       | Relative path is allowed                |
-| `--timeout`               | `10m`            | Applies to full run including AWS calls |
-| `--include-non-slot-runs` | `false`          | See Run Alignment section               |
-| `--account-name`          | `false`          | Resolves the account display name       |
+| Flag                      | Default          | Notes                                                  |
+| ------------------------- | ---------------- | ------------------------------------------------------ |
+| `--region`                | `ap-northeast-1` | Comma-separated region list                            |
+| `--timezone`              | `UTC`            | IANA location name                                     |
+| `--days-ago`              | `1`              | Integer, must be `>= 0`                                |
+| `--max-concurrency`       | `5`              | Bounded semaphore size                                 |
+| `--max-results`           | `144`            | Must be `>= 1`; equals `SlotsPerDay`                   |
+| `--output-dir`            | `./output`       | Relative path is allowed                               |
+| `--timeout`               | `10m`            | Whole run including AWS calls; `0` or less disables it |
+| `--include-non-slot-runs` | `false`          | See Run Alignment section                              |
+| `--account-name`          | `false`          | Resolves the account display name                      |
 
 `--max-results` defaults to 144 because it matches `SlotsPerDay`. One run per slot is the natural upper bound under normal schedule conditions.
 
@@ -156,6 +156,10 @@ The Build stage produces four files written under `{output-dir}/{account-id}/sch
 
 The JSON schema version is `1.0`. This value is stored in the `version` field of the output.
 
+The top-level fields of `schedules.json` are `version`, `generated_at`, `account_id`, `account_name` (omitted when not resolved), `timezone`, `window`, `schedules`, `alignment_issues` (omitted when empty), and `errors`. The field definitions are the structs in [internal/exporter/cron.go](../internal/exporter/cron.go).
+
+The columns of `slot_run_issues.csv` are `schedule_id`, `schedule_name`, `region`, `target_service`, `slot_index` (0-143), `slot_label` (`HH:MM - HH:MM` in the display timezone), `reason`, and `runs_capped`.
+
 Error records are deduplicated within a single run. The deduplication key is the concatenation of `service`, `region`, and `message`.
 
 ## Slot Issue Detection
@@ -218,7 +222,7 @@ If the cron expression cannot be parsed (wrong field count, unknown syntax), `ex
 
 ## Next Invocation Computation
 
-The `next_invocation_at` field is computed differently for each expression type.
+The `next_invocation_at` field is computed only for EventBridge Scheduler schedules; EventBridge Rules leave it empty. It is computed differently for each expression type.
 
 For `at(datetime)` expressions, the datetime is parsed as a one-time candidate. If it falls in the past relative to now, the field is empty.
 

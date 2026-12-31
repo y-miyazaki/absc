@@ -97,6 +97,20 @@ bash scripts/go/validate.sh
 bash scripts/go/validate.sh ./internal/aws/resources/runs
 ```
 
+### Make Targets
+
+The `Makefile` wraps the common commands. `make help` lists them.
+
+| Target       | What it does                                                                      |
+| ------------ | --------------------------------------------------------------------------------- |
+| `make build` | Build the `absc` binary                                                           |
+| `make test`  | Run tests with the race detector (needs cgo) and write coverage under `coverage/` |
+| `make lint`  | Run `golangci-lint`                                                               |
+| `make fmt`   | Format with `gofumpt`                                                             |
+| `make vet`   | Run `go vet`                                                                      |
+| `make vuln`  | Run `govulncheck`                                                                 |
+| `make clean` | Remove the binary, `coverage/`, and `dist/`                                       |
+
 ### Run Specific Tests
 
 ```bash
@@ -250,7 +264,7 @@ ABSC uses [GoReleaser](https://goreleaser.com/) with GitHub Actions for automate
 1. **Prepare the release**
    - Ensure all changes are merged to `main` branch
    - Update version in relevant files if needed
-   - Review and update CHANGELOG
+   - Check the commit subjects: GoReleaser builds the release notes from them (groups and excluded prefixes such as `docs:` and `chore:` are set in `.goreleaser.yaml`)
 
 2. **Trigger the release workflow**
    - Go to GitHub Actions → "on-cd-wd-go-releaser" workflow
@@ -271,7 +285,8 @@ ABSC uses [GoReleaser](https://goreleaser.com/) with GitHub Actions for automate
   - macOS (amd64, arm64)
   - Windows (amd64)
 - **Automatic changelog** generation from git commits
-- **Checksum file** generation for integrity verification
+- **Checksum file** generation for integrity verification, signed with cosign (keyless)
+- **SBOM** generation for each archive
 - **GitHub release** creation with all artifacts
 
 #### Manual Release Using GoReleaser
