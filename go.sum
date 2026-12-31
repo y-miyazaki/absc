@@ -24,8 +24,8 @@ github.com/aws/aws-sdk-go-v2/service/cloudtrail v1.67.3 h1:HfNBHAtEJMK1xdhYYUlow
 github.com/aws/aws-sdk-go-v2/service/cloudtrail v1.67.3/go.mod h1:yrY2FrIwLx8daNEGeuyPI5qGXlik88jpBG5IVQmIX3A=
 github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.96.1 h1:15pVJ7wa62A/xVeHZ9QY6xD/4kSJsipdQe3srmeqDEc=
 github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.96.1/go.mod h1:33BNisojOHPQ5hl+CiTADeqyqp80t2E43Z0dlslz+Ps=
-github.com/aws/aws-sdk-go-v2/service/ec2 v1.357.0 h1:GD+nDYJ2RVfALqA6m2mpRDP+YUQumrt5SWaW0rhNTrY=
-github.com/aws/aws-sdk-go-v2/service/ec2 v1.357.0/go.mod h1:pq032Hh/0ysJf3obADMJxDg8YVlsSJ/aXy3Mk3V6nII=
+github.com/aws/aws-sdk-go-v2/service/ec2 v1.358.0 h1:JeA3SM5JOo+m1HNH00lsk71YNkRbQM2ec5h2oJ5/Lwo=
+github.com/aws/aws-sdk-go-v2/service/ec2 v1.358.0/go.mod h1:pq032Hh/0ysJf3obADMJxDg8YVlsSJ/aXy3Mk3V6nII=
 github.com/aws/aws-sdk-go-v2/service/ecs v1.109.2 h1:RHlL29+mIuRJ4qGDete8gXsXfnhtIgAH+PFianL6kMc=
 github.com/aws/aws-sdk-go-v2/service/ecs v1.109.2/go.mod h1:01++cZEa8gCpsXYFfiTtLAo4lui0enp+upxvJQwc4WU=
 github.com/aws/aws-sdk-go-v2/service/eventbridge v1.57.3 h1:vy4CV7JnuXTUUOHyidDD7xB3chDbVeLPNFWtMnKR+w8=
