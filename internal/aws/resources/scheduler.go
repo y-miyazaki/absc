@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/aws/arn"
 	"github.com/aws/aws-sdk-go-v2/service/batch"
 	"github.com/aws/aws-sdk-go-v2/service/cloudtrail"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
@@ -385,15 +386,11 @@ func resolveSchedulerRunTarget(targetARN, input string) runTargetResolution {
 // extractAccountIDFromRoleARN extracts the AWS account ID from an IAM role ARN.
 // ARN format: arn:aws:iam::123456789012:role/...
 func extractAccountIDFromRoleARN(roleARN string) string {
-	if roleARN == "" {
+	parsed, err := arn.Parse(roleARN)
+	if err != nil {
 		return ""
 	}
-	const arnAccountIDIndex = 4
-	parts := strings.Split(roleARN, ":")
-	if len(parts) > arnAccountIDIndex {
-		return parts[arnAccountIDIndex]
-	}
-	return ""
+	return parsed.AccountID
 }
 
 // getStringFromJSON returns the first matching string field from a JSON object.

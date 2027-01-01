@@ -144,39 +144,6 @@ func TestNewApp(t *testing.T) {
 	}
 }
 
-func TestParseRegions(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name  string
-		input string
-		want  []string
-	}{
-		{
-			name:  "deduplicates and trims",
-			input: " ap-northeast-1,us-east-1,ap-northeast-1 ,, us-east-1 ",
-			want:  []string{"ap-northeast-1", "us-east-1"},
-		},
-		{name: "empty input", input: " , , ", want: nil},
-	}
-
-	for i := range tests {
-		tt := tests[i]
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got := parseRegions(tt.input)
-			if len(got) != len(tt.want) {
-				t.Fatalf("parseRegions() length = %d, want %d", len(got), len(tt.want))
-			}
-			for idx := range got {
-				if got[idx] != tt.want[idx] {
-					t.Fatalf("parseRegions()[%d] = %q, want %q", idx, got[idx], tt.want[idx])
-				}
-			}
-		})
-	}
-}
-
 func TestRegionArg(t *testing.T) {
 	t.Parallel()
 

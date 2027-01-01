@@ -14,23 +14,22 @@ import (
 	"time"
 
 	awssdk "github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/aws/arn"
 	"github.com/aws/aws-sdk-go-v2/service/account"
 	"github.com/urfave/cli/v3"
 
-	awscfg "github.com/y-miyazaki/absc/internal/aws"
 	"github.com/y-miyazaki/absc/internal/aws/resources"
 	"github.com/y-miyazaki/absc/internal/exporter"
 	"github.com/y-miyazaki/go-common/pkg/logger"
+	"github.com/y-miyazaki/go-common/pkg/utils"
+	"github.com/y-miyazaki/go-common/pkg/utils/aws/awsconfig"
 	"github.com/y-miyazaki/go-common/pkg/utils/aws/validation"
 )
 
 // Command defaults and flag names are centralized for lint compliance.
 const (
-	// Account and ARN parsing defaults keep CLI behavior explicit.
 	accountIDUnknown      = "unknown"
-	accountIndex          = 4
 	accountNameFlagName   = "account-name"
-	arnSplitParts         = 6
 	dayDuration           = 24 * time.Hour
 	daysAgoFlagName       = "days-ago"
 	defaultDaysAgo        = 1
@@ -54,7 +53,6 @@ const (
 	regionFlagName             = "region"
 	regionsFlagName            = "regions"
 	regionShortAlias           = "r"
-	regionValueMinParts        = accountIndex + 1
 	timeoutFlagName            = "timeout"
 	timezoneFlagName           = "timezone"
 )
@@ -73,7 +71,7 @@ var (
 	getAccountName      = fetchAccountName
 	mkdirAll            = os.MkdirAll
 	newAccountClient    = func(cfg *awssdk.Config) AccountInformationAPI { return account.NewFromConfig(*cfg) }
-	newAWSConfig        = awscfg.NewConfig
+	newAWSConfig        = awsconfig.Load
 	nowFunc             = time.Now
 	// Build-time version information injected by GoReleaser via ldflags.
 	version            = "v1.0.22"
@@ -104,12 +102,12 @@ func main() {
 }
 
 // accountIDFromARN extracts the AWS account ID from a caller identity ARN.
-func accountIDFromARN(arn string) string {
-	parts := strings.SplitN(arn, ":", arnSplitParts)
-	if len(parts) < regionValueMinParts || parts[accountIndex] == "" {
+func accountIDFromARN(identityARN string) string {
+	parsed, err := arn.Parse(identityARN)
+	if err != nil || parsed.AccountID == "" {
 		return accountIDUnknown
 	}
-	return parts[accountIndex]
+	return parsed.AccountID
 }
 
 // fetchAccountName retrieves the human-readable account name for the given account ID.
@@ -164,25 +162,6 @@ func newApp(l *logger.SlogLogger) *cli.Command {
 	}
 }
 
-// parseRegions normalizes a comma-separated region list and removes duplicates.
-func parseRegions(v string) []string {
-	parts := strings.Split(v, ",")
-	regions := make([]string, 0, len(parts))
-	seen := make(map[string]struct{}, len(parts))
-	for _, p := range parts {
-		t := strings.TrimSpace(p)
-		if t == "" {
-			continue
-		}
-		if _, ok := seen[t]; ok {
-			continue
-		}
-		seen[t] = struct{}{}
-		regions = append(regions, t)
-	}
-	return regions
-}
-
 // regionArg resolves the region flag with support for the deprecated alias.
 func regionArg(cmd *cli.Command) string {
 	if cmd.IsSet(regionsFlagName) {
@@ -224,7 +203,7 @@ func runCommand(ctx context.Context, cmd *cli.Command, l *logger.SlogLogger) err
 		return fmt.Errorf("failed to load timezone: %w", err)
 	}
 
-	regions := parseRegions(regionArg(cmd))
+	regions := utils.SplitCommaList(regionArg(cmd))
 	if len(regions) == 0 {
 		regions = []string{defaultRegion}
 	}

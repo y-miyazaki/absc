@@ -18,6 +18,7 @@ import (
 
 	"github.com/y-miyazaki/absc/internal/aws/resources"
 	"github.com/y-miyazaki/absc/internal/helpers"
+	"github.com/y-miyazaki/go-common/pkg/utils"
 )
 
 const (
@@ -455,10 +456,10 @@ func WriteSlotRunIssuesCSV(path string, out *Output) (retErr error) {
 		for j := range s.SlotRunIssues {
 			issue := s.SlotRunIssues[j]
 			row := []string{
-				escapeCSVFormula(s.ID),
-				escapeCSVFormula(s.ScheduleName),
+				utils.EscapeCSVFormula(s.ID),
+				utils.EscapeCSVFormula(s.ScheduleName),
 				s.Region,
-				escapeCSVFormula(s.TargetService),
+				utils.EscapeCSVFormula(s.TargetService),
 				strconv.Itoa(issue.SlotIndex),
 				issue.SlotLabel,
 				issue.Reason,
@@ -475,23 +476,6 @@ func WriteSlotRunIssuesCSV(path string, out *Output) (retErr error) {
 	}
 
 	return nil
-}
-
-// escapeCSVFormula prefixes a value that a spreadsheet would run as a formula with a single quote.
-// Such a value starts with =, +, -, @, a tab, or a line break. A lone "-" and numbers stay as they are.
-func escapeCSVFormula(value string) string {
-	if value == "" || value == "-" {
-		return value
-	}
-	switch value[0] {
-	case '=', '+', '-', '@', '\t', '\r', '\n':
-		if _, err := strconv.ParseFloat(value, 64); err == nil {
-			return value
-		}
-		return "'" + value
-	default:
-		return value
-	}
 }
 
 func buildSlotRunIssues(slots []int, runs []Run, windowStart time.Time, reason string) []SlotRunIssue {
