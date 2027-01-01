@@ -154,6 +154,12 @@ absc --output-dir /path/to/output
 
 See [docs/specification.md](docs/specification.md) for the exact timeline window model.
 
+### Exit Status
+
+ABSC exits with `1` when it cannot run: invalid options, failed AWS configuration or credential check, or failure to create the output directory or write a file.
+
+Collection errors for a region or service do not fail the run. The output files are written with partial data, the errors are listed in `errors.html` and the `errors` field of `schedules.json`, and the exit status is `0`. This includes calls cut off by `--timeout` during collection, so check `errors` when you run ABSC in CI.
+
 ### Command-Line Options
 
 ```text
@@ -181,6 +187,8 @@ ABSC currently collects schedules from the following AWS sources:
 - EventBridge Rules with schedule expressions (cron/rate)
 - EventBridge Rules with event patterns (event-triggered)
 - EventBridge Scheduler schedules
+
+EventBridge Rules are read from the `default` event bus only. Scheduler schedules are read from all schedule groups. A rule with several targets appears as one entry per target.
 
 ### Target Classification
 
@@ -210,7 +218,11 @@ Run enrichment is action-capability based for known target kinds. Primary measur
 Additional CloudTrail-backed request history is used for:
 
 - Non-primary actions on Lambda, ECS, Batch, Glue, and Step Functions targets
-- Request-oriented actions for EC2, RDS, and Redshift targets
+- Request-oriented actions for EC2, RDS, and Redshift targets (EventBridge Scheduler `aws-sdk` targets only)
+
+Lambda invocations are read only from the `/aws/lambda/<function-name>` log group, so functions that log to a custom log group show no runs.
+
+Event-triggered rules and `at()` schedules have no scheduled slots, so their runs are hidden by default. Pass `--include-non-slot-runs` to show them.
 
 ECS note:
 
@@ -257,7 +269,10 @@ output/
 - Schedule name search, and filters for service, region, trigger type, and run status (failed/completed)
 - Option to hide disabled schedules, and settings for column visibility and width
 - Slot/run issue diagnostics with links to `slot_run_issues.csv` and `errors.html`
-- Trigger type column showing Cron expression or Event rule name
+- Trigger type column showing the schedule expression, or the event pattern `source` values (rule name when there is none)
+- Sorting by clicking the schedule, region, description, trigger, or target column header
+- Links from schedule and target names to the AWS Management Console
+- Column visibility and width settings saved in the browser's local storage
 - Sticky schedule name column
 - 10-minute slots across a 24-hour window
 - Scheduled slot markers and actual run overlays
@@ -276,7 +291,7 @@ The HTML file can be opened directly in a browser because the payload is embedde
 
 - `AWS_PROFILE` - AWS profile name
 - `AWS_DEFAULT_PROFILE` - Alternate AWS profile environment variable
-- `AWS_DEFAULT_REGION` - Default AWS region
+- `AWS_DEFAULT_REGION` - Default AWS region (`AWS_REGION` and the region in your AWS profile are not used; without `--region` or this variable, ABSC uses `ap-northeast-1`)
 - `AWS_ACCESS_KEY_ID` - AWS access key
 - `AWS_SECRET_ACCESS_KEY` - AWS secret key
 - `AWS_SESSION_TOKEN` - AWS session token for temporary credentials

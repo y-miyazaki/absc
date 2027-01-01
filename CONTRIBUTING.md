@@ -263,7 +263,7 @@ ABSC uses [GoReleaser](https://goreleaser.com/) with GitHub Actions for automate
 
 1. **Prepare the release**
    - Ensure all changes are merged to `main` branch
-   - Update version in relevant files if needed
+   - Update the `version` variable in `cmd/absc/main.go` (reported by `go install` and `go build` binaries) and the version examples in `README.md`
    - Check the commit subjects: GoReleaser builds the release notes from them (groups and excluded prefixes such as `docs:` and `chore:` are set in `.goreleaser.yaml`)
 
 2. **Trigger the release workflow**
@@ -293,8 +293,10 @@ ABSC uses [GoReleaser](https://goreleaser.com/) with GitHub Actions for automate
 
 If you prefer manual releases:
 
+The release configuration also needs `cosign` (checksum signing) and `syft` (GoReleaser's default SBOM tool). `mise.toml` provides neither, so install them separately.
+
 ```bash
-# Install tools (including goreleaser)
+# Set up mise tools (goreleaser is lazy: it is downloaded on first run)
 mise install
 
 # Test release locally (creates snapshot)

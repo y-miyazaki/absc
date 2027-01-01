@@ -94,15 +94,15 @@ The following common flow is now shared across EC2, RDS, and Redshift collectors
 
 Key shared helpers:
 
-- [collectCloudTrailFilteredRuns](../internal/aws/resources/runs/collector_common.go) in [internal/aws/resources/runs/collector_common.go](../internal/aws/resources/runs/collector_common.go)
-- [cloudTrailResourceIDsFromMap](../internal/aws/resources/runs/support_cloudtrail.go), [cloudTrailResponseStateFromMap](../internal/aws/resources/runs/support_cloudtrail.go), and [cloudTrailRunFromEvent](../internal/aws/resources/runs/support_cloudtrail.go) in [internal/aws/resources/runs/support_cloudtrail.go](../internal/aws/resources/runs/support_cloudtrail.go)
+- [collectCloudTrailRunsForResources](../internal/aws/resources/runs/collector_common.go) in [internal/aws/resources/runs/collector_common.go](../internal/aws/resources/runs/collector_common.go)
+- [cloudTrailResourceIDsFromMap](../internal/aws/resources/runs/support_cloudtrail.go) and [cloudTrailRunFromEvent](../internal/aws/resources/runs/support_cloudtrail.go) in [internal/aws/resources/runs/support_cloudtrail.go](../internal/aws/resources/runs/support_cloudtrail.go)
 
 ### What Remains Service-Specific
 
 Only service-specific behavior should remain in each collector:
 
 - Request/response field keys used to extract resource identifiers
-- Event-to-status mapping (`runStatus`)
+- Event-to-status mapping, where the shared `cloudTrailRequestedStatus` in [support_actions.go](../internal/aws/resources/runs/support_actions.go) is not enough
 - Fallback resource extraction rules when request fields are absent
 
 This keeps collectors consistent while preserving per-service semantics.

@@ -66,6 +66,8 @@ The Build stage produces two slot arrays per schedule.
 
 **`slots`** is the window-accurate slot array. For `cron()` expressions, the Build stage evaluates the expression minute-by-minute over the actual display window dates in the schedule expression timezone. Only minutes that match the cron fields (including weekday, day, month, and year) set the corresponding slot to `1`. This means a schedule with `cron(0 1 ? * MON-FRI *)` will have all-zero `slots` when the display window falls on a Saturday or Sunday. For `rate()` and `at()` expressions, the collector-supplied slot template is timezone-remapped to the display timezone. `slots` is used for slot issue detection, run alignment, and `expected_in_window` computation.
 
+The `rate()` template counts intervals from `00:00` of the day, not from the actual start time of the schedule; a `rate()` in days marks only the first slot. `at()` expressions have no slot template, so their arrays are all zeros.
+
 **`display_slots`** is the time-of-day template used for visual rendering. It is always the timezone-remapped collector slot template regardless of the display window date. It carries `1` at the positions where the schedule is scheduled to fire each day, regardless of weekday or date constraints. The HTML timeline uses `display_slots` to render cell markers; cells are colored blue when `expected_in_window = true` and gray when `expected_in_window = false`.
 
 Both arrays contain 144 integers and are always relative to the display timezone window start.
@@ -84,7 +86,7 @@ Each collected schedule carries a `trigger_type` field:
 - `cron` — the schedule fires on a time-based expression (cron, rate, or at).
 - `event` — the schedule fires in response to an event pattern match.
 
-Event-based rules have no schedule expression, so their slot arrays are all zeros. Run enrichment still applies to event-based rules when the target service supports it.
+Event-based rules have no schedule expression, so their slot arrays are all zeros. Run enrichment still applies to event-based rules when the target service supports it. Because they have no scheduled slot, their runs appear in `alignment_issues` and are included in `runs` only with `--include-non-slot-runs` (see [Run Alignment](#run-alignment)).
 
 ### Concurrency
 
@@ -145,7 +147,7 @@ ABSC does not derive start or stop duration from CloudTrail alone for these targ
 
 ## Output Files
 
-The Build stage produces four files written under `{output-dir}/{account-id}/schedules/`.
+The Export stage writes four files under `{output-dir}/{account-id}/schedules/`.
 
 | File                  | Content                                                                                                                                |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
