@@ -272,7 +272,7 @@ Run `bash scripts/go/release.sh` on an up-to-date `main` (`--dry-run` to preview
    - Go to GitHub Actions → "on-cd-wd-go-releaser" workflow
    - Click "Run workflow"
    - Fill in the parameters:
-     - **version**: Release version (e.g., `v1.0.21`, `v1.1.0-beta.1`)
+     - **version**: Release version (e.g., `v1.0.22`, `v1.1.0-beta.1`)
      - **create_tag**: Automatically create git tag (default: true)
 
 3. **Verify the release**
@@ -305,8 +305,8 @@ mise install
 goreleaser release --snapshot --clean
 
 # Create a git tag
-git tag -a v1.0.21 -m "Release v1.0.21"
-git push origin v1.0.21
+git tag -a v1.0.22 -m "Release v1.0.22"
+git push origin v1.0.22
 
 # Run goreleaser (requires GITHUB_TOKEN)
 export GITHUB_TOKEN="your-github-token"
@@ -323,7 +323,7 @@ Follow [Semantic Versioning](https://semver.org/):
 
 Examples:
 
-- `v1.0.21` - Stable release
+- `v1.0.22` - Stable release
 - `v1.1.0-beta.1` - Beta release
 - `v1.1.0-rc.1` - Release candidate
 
