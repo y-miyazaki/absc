@@ -14,7 +14,7 @@ Collect  →  Build  →  Export
 
 **Build** accepts the collected schedules and transforms them into the output domain. It anchors the timeline window, evaluates each cron expression minute-by-minute over the actual window dates to determine which slots fire (respecting weekday, day, month, and year constraints), remaps the time-of-day template to the display timezone for visual rendering, filters and classifies runs, and emits slot issues.
 
-**Export** writes four output files from the built result: a JSON payload, an HTML timeline viewer, an errors HTML page, and a slot issue CSV.
+**Export** writes four output files from the built result: a JSON payload, an HTML timeline viewer, an errors HTML page, and a slot issue CSV. It also writes the viewer's icon files.
 
 ## CLI Defaults
 
@@ -67,6 +67,8 @@ The Build stage produces two slot arrays per schedule.
 **`slots`** is the window-accurate slot array. For `cron()` expressions, the Build stage evaluates the expression minute-by-minute over the actual display window dates in the schedule expression timezone. Only minutes that match the cron fields (including weekday, day, month, and year) set the corresponding slot to `1`. This means a schedule with `cron(0 1 ? * MON-FRI *)` will have all-zero `slots` when the display window falls on a Saturday or Sunday. For `rate()` and `at()` expressions, the collector-supplied slot template is timezone-remapped to the display timezone. `slots` is used for slot issue detection, run alignment, and `expected_in_window` computation.
 
 The `rate()` template counts intervals from `00:00` of the day, not from the actual start time of the schedule; a `rate()` in days marks only the first slot. `at()` expressions have no slot template, so their arrays are all zeros.
+
+The AWS cron characters `L`, `W`, and `#` are not supported. A value that uses them matches no date, so it sets no slot in `slots` and yields no next invocation.
 
 **`display_slots`** is the time-of-day template used for visual rendering. It is always the timezone-remapped collector slot template regardless of the display window date. It carries `1` at the positions where the schedule is scheduled to fire each day, regardless of weekday or date constraints. The HTML timeline uses `display_slots` to render cell markers; cells are colored blue when `expected_in_window = true` and gray when `expected_in_window = false`.
 
@@ -135,7 +137,7 @@ Each collector enforces `maxResults` independently. When a collector returns exa
 
 ### ECS Backfill
 
-ECS stopped task history from the ECS API is limited to approximately 1 hour after the task stops. For longer lookback windows, the collector supplements results by reading CloudTrail management events with event source `ecs.amazonaws.com` and event name `RunTask`.
+ECS stopped task history from the ECS API is limited to approximately 1 hour after the task stops. For longer lookback windows, the collector supplements results by reading CloudTrail management events with event source `ecs.amazonaws.com` and event name `RunTask`. CloudTrail is queried only when the window ended more than 1 hour before the time of collection.
 
 When both sources return entries for the same task, ECS API records are preferred over CloudTrail-only records (merge policy: ECS record wins).
 
@@ -151,10 +153,12 @@ The Export stage writes four files under `{output-dir}/{account-id}/schedules/`.
 
 | File                  | Content                                                                                                                                |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.html`          | Self-contained schedule timeline viewer                                                                                                |
+| `index.html`          | Schedule timeline viewer with the payload embedded                                                                                     |
 | `schedules.json`      | Machine-readable JSON payload                                                                                                          |
 | `errors.html`         | HTML table of soft errors keyed by service and region                                                                                  |
 | `slot_run_issues.csv` | CSV rows for each slot issue (see Slot Issue Detection); a value that a spreadsheet would run as a formula gets a leading single quote |
+
+The service icons used by `index.html` are written to `assets/icons/*.svg` in the same directory.
 
 The JSON schema version is `1.0`. This value is stored in the `version` field of the output.
 
@@ -228,7 +232,7 @@ The `next_invocation_at` field is computed only for EventBridge Scheduler schedu
 
 For `at(datetime)` expressions, the datetime is parsed as a one-time candidate. If it falls in the past relative to now, the field is empty.
 
-For `rate(value unit)` expressions, the interval is computed from the schedule creation date forward until a future candidate is found.
+For `rate(value unit)` expressions, the interval is computed forward from the schedule start date, or from the creation date when no start date is set, until a future candidate is found.
 
 For `cron()` expressions, the next invocation is found by advancing minute-by-minute from now in the schedule expression timezone until the cron fields match. The search is bounded to 5 years forward from now. If an end date is configured on the schedule and the search exhausts candidates before reaching it, the field is empty.
 

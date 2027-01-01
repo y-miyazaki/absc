@@ -64,7 +64,7 @@ Collector call sites should use [collector.Service()](../internal/aws/resources/
 
 When adding support for a new target service (e.g., "target-service"):
 
-1. **Create collector** (e.g., `target_service.go`) implementing `RunCollector` interface.
+1. **Create collector** (e.g., `collector_<service>.go`) implementing `RunCollector` interface.
 2. **Use `getCachedRunsForCollector(...)`** in `Collect()` to reuse service-keyed caches.
 3. **Register collector** in [resolver.go](../internal/aws/resources/runs/resolver.go) registrations.
 4. **Add tests** following [collector_lambda_test.go](../internal/aws/resources/runs/collector_lambda_test.go) pattern.
@@ -79,8 +79,9 @@ Use this checklist to avoid partial implementations when introducing a new sched
 3. **Scheduler resolver**: add/extend service entry in `schedulerSDKResolvers` in [internal/aws/resources/scheduler.go](../internal/aws/resources/scheduler.go) (`runTarget` and `displayName`).
 4. **Target classification**: update kind/service/action detection in [internal/aws/resources/utils.go](../internal/aws/resources/utils.go) so schedules are routed to the right collector.
 5. **Exporter display/linking**: add UI behavior and console URL mapping in [internal/exporter/html_template.html](../internal/exporter/html_template.html) when required.
-6. **Tests**: add coverage for resolver/displayName and kind/action detection in [internal/aws/resources/scheduler_test.go](../internal/aws/resources/scheduler_test.go) and [internal/aws/resources/utils_test.go](../internal/aws/resources/utils_test.go).
-7. **Runtime verification**: run collection and confirm expected schedules have non-zero `runs` in `output/<account>/schedules/schedules.json`.
+6. **Measurable action**: if the service has a native history source, add its primary action to `isMeasurableAction` in [internal/aws/resources/runs/support_actions.go](../internal/aws/resources/runs/support_actions.go); otherwise `isMeasurableAction` returns false for it.
+7. **Tests**: add coverage for resolver/displayName and kind/action detection in [internal/aws/resources/scheduler_test.go](../internal/aws/resources/scheduler_test.go) and [internal/aws/resources/utils_test.go](../internal/aws/resources/utils_test.go).
+8. **Runtime verification**: run collection and confirm expected schedules have non-zero `runs` in `output/<account>/schedules/schedules.json`.
 
 ## Recent Runs Refactoring (EC2/RDS/Redshift)
 

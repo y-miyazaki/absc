@@ -118,7 +118,7 @@ ls -lh ./output/*/schedules/
 
 The main artifacts are generated under `./output/{account-id}/schedules/`.
 
-In the generated HTML viewer and errors page, the account header is displayed as `accountName(accountID)` when AWS Account metadata is available.
+In the generated HTML viewer and errors page, the account header is displayed as `accountName(accountID)` when `--account-name` is set and the account name can be resolved.
 
 ## Usage
 
@@ -222,14 +222,17 @@ Additional CloudTrail-backed request history is used for:
 
 Lambda invocations are read only from the `/aws/lambda/<function-name>` log group, so functions that log to a custom log group show no runs.
 
+Runs are matched to the target resource, not to the schedule that started them. For example, a manually started Step Functions execution or Lambda invocation is listed too.
+
 Event-triggered rules and `at()` schedules have no scheduled slots, so their runs are hidden by default. Pass `--include-non-slot-runs` to show them.
 
 ECS note:
 
 - ECS stopped task history from ECS APIs is short-lived (approximately 1 hour).
 - ABSC backfills older ECS schedule windows by reading CloudTrail management events (`RunTask`) and merges them with ECS API results.
+- The backfill runs only when the window ended more than 1 hour ago. With `--days-ago 0`, ECS tasks that stopped more than about 1 hour ago can therefore be missing.
 
-CloudTrail-backed runs use request-oriented statuses such as `UPDATE_REQUESTED` and `ACTION_REQUESTED`; they indicate that ABSC observed the action request, not that the service exposes authoritative execution duration.
+CloudTrail-backed runs use request-oriented statuses such as `UPDATE_REQUESTED` and `ACTION_REQUESTED`; they indicate that ABSC observed the action request, not that the service exposes authoritative execution duration. ECS backfill runs are reported as `STARTED`.
 
 If a target type is not supported for run enrichment, the timeline still shows scheduled slots, but the run list remains empty. ABSC does not apply a generic CloudTrail fallback to unknown target kinds.
 
@@ -263,7 +266,7 @@ output/
 
 ### HTML Viewer
 
-`index.html` is a self-contained timeline viewer backed by the same JSON payload. It provides:
+`index.html` is a timeline viewer backed by the same JSON payload. It provides:
 
 - Account metadata shown as `accountName(accountID)` when available
 - Schedule name search, and filters for service, region, trigger type, and run status (failed/completed)
@@ -283,7 +286,7 @@ output/
   - `expression timezone` (for example, `Asia/Tokyo (UTC+09:00)`)
   - `display timezone` (the CLI timezone used for rendering, for example `UTC`)
 
-The HTML file can be opened directly in a browser because the payload is embedded into the document.
+The HTML file can be opened directly in a browser because the payload is embedded into the document. Keep the `assets/` directory next to it, otherwise the service icons are not shown.
 
 ## Configuration
 
@@ -322,7 +325,7 @@ For normal ABSC usage, it is safer to start with a single base policy like this:
 }
 ```
 
-If you only need schedule-definition collection and do not need run enrichment, you can remove the `ReadExecutionHistoryForSupportedTargets` statement.
+If you only need schedule-definition collection and do not need run enrichment, you can remove the `ReadExecutionHistoryForSupportedTargets` statement. There is no option to turn run enrichment off, so the denied calls are then listed in `errors.html`.
 
 If you prefer to separate permissions, the run-enrichment statement is:
 
