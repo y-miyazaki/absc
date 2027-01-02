@@ -113,7 +113,7 @@ Observable target kinds that support run enrichment are defined in the `observab
 - `redshift`
 - `stepfunctions`
 
-`ec2` and `rds` runs are also collected and shown. For all target kinds outside the list above, the `run_in_slot_category` field is set to `not_observable_target` in that case.
+`ec2` and `rds` runs are also collected and shown. For all target kinds outside the list above, the `run_in_slot_category` field is set to `not_observable_target`.
 
 Run enrichment is action-capability based for known target kinds.
 

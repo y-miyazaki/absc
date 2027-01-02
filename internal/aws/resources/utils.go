@@ -49,16 +49,6 @@ func buildSlots(expr string) []int {
 	return helpers.BuildDailySlots(expr, timelineSlotMinute)
 }
 
-//nolint:unused // Transitional compatibility helper for legacy collectors.
-func parseCronField(field string, minValue, maxValue int) []int {
-	return helpers.ParseCronField(field, minValue, maxValue)
-}
-
-//nolint:unused // Transitional compatibility helper for legacy collectors.
-func safeInt32(value int) int32 {
-	return helpers.SafeInt32(value)
-}
-
 //revive:disable-next-line:flag-parameter reason: batch parameters are part of the target classification input.
 func detectTargetKind(arn string, batchParametersPresent bool) string {
 	s := strings.ToLower(arn)
@@ -164,27 +154,8 @@ func detectTargetAction(arn string) string {
 	return service + ":" + action
 }
 
-//nolint:unused // Transitional compatibility helper for legacy collectors.
-func fromMillis(v int64) time.Time {
-	return helpers.FromMillis(v)
-}
-
-//nolint:unused // Transitional compatibility helper for legacy collectors.
-func fromMillisPtr(v *int64) time.Time {
-	return helpers.FromMillisPtr(v)
-}
-
 // formatRFC3339UTC normalizes collected service timestamps to canonical UTC.
 // User-facing timezone conversion is handled later in exporter.BuildOutput.
-//
-//nolint:unused // Transitional compatibility helper for legacy collectors.
 func formatRFC3339UTC(t time.Time) string {
 	return helpers.FormatRFC3339UTC(t)
-}
-
-// formatRFC3339NanoUTC normalizes auxiliary identifiers based on timestamp to UTC.
-//
-//nolint:unused // Transitional compatibility helper for legacy collectors.
-func formatRFC3339NanoUTC(t time.Time) string {
-	return helpers.FormatRFC3339NanoUTC(t)
 }

@@ -112,8 +112,7 @@ func (c *lambdaCollector) collectRuns(ctx context.Context, targetAction, functio
 		return make([]resourcescore.Run, 0), nil
 	}
 
-	// Use a map to deduplicate runs by RequestID across both filter patterns.
-	// RequestID is stable and reliable (Lambda Request IDs are unique per invocation).
+	// Use a map to deduplicate runs across both filter patterns.
 	runsByID := make(map[string]resourcescore.Run)
 	for _, filterPattern := range []string{lambdaFilterPatternReportLine, lambdaFilterPatternPlatformReport} {
 		matchedRuns, err := c.collectRunsWithPattern(ctx, functionName, since, until, maxResults*lambdaPatternFetchMultiplier, filterPattern)
@@ -122,7 +121,7 @@ func (c *lambdaCollector) collectRuns(ctx context.Context, targetAction, functio
 		}
 		for runIndex := range matchedRuns {
 			run := matchedRuns[runIndex]
-			// Use RunID (RequestID) as the deduplication key; if not present, time-based fallback is already in RunID
+			// RunID is the CloudWatch Logs event ID, or the event timestamp when the ID is absent.
 			runsByID[run.RunID] = run
 		}
 	}
