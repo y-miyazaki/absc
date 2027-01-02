@@ -1,6 +1,6 @@
 # Manual workflow: Go application release with GoReleaser
 # Allows manual release creation by specifying a version.
-name: on-cd-wd-go-releaser
+name: on-cd-go-releaser
 
 on:
   workflow_dispatch:

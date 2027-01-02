@@ -40,7 +40,7 @@ source "${SCRIPT_DIR}/../lib/all.sh"
 BRANCH=""
 DRY_RUN=false
 VERSION=""
-WORKFLOW="on-cd-wd-go-releaser.yaml"
+WORKFLOW="on-cd-go-releaser.yaml"
 
 #######################################
 # show_usage: Display script usage information

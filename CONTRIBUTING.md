@@ -266,7 +266,7 @@ The script needs `git`, an authenticated `gh`, a clean working tree, a local `ma
    - Check the commit subjects: GoReleaser builds the release notes from them (groups and excluded prefixes such as `docs:` and `chore:` are set in `.goreleaser.yaml`)
 
 2. **Trigger the release workflow**
-   - Go to GitHub Actions → "on-cd-wd-go-releaser" workflow
+   - Go to GitHub Actions → "on-cd-go-releaser" workflow
    - Click "Run workflow"
    - Fill in the parameters:
      - **version**: Release version (e.g., `v1.0.22`, `v1.1.0-beta.1`)
@@ -302,8 +302,8 @@ mise install
 goreleaser release --snapshot --clean
 
 # Create a git tag
-git tag -a v1.0.22 -m "Release v1.0.22"
-git push origin v1.0.22
+git tag -a vX.Y.Z -m "Release vX.Y.Z"
+git push origin vX.Y.Z
 
 # Run goreleaser (requires GITHUB_TOKEN)
 export GITHUB_TOKEN="your-github-token"
