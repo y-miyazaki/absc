@@ -22,15 +22,18 @@ import (
 )
 
 const (
-	lambdaFilterPatternPlatformReport = "\"platform.report\""
-	lambdaFilterPatternReportLine     = "\"REPORT RequestId\""
-	lambdaFloatBitSize                = 64
-	lambdaMillisecondsPerSecond       = 1000.0
-	lambdaPatternFetchMultiplier      = 2
-	lambdaPlatformReportType          = "platform.report"
-	lambdaSplitParts                  = 2
-	lambdaStatusCompleted             = "COMPLETED"
-	lambdaStatusFailed                = "FAILED"
+	lambdaFilterPatternPlatformReport               = "\"platform.report\""
+	lambdaFilterPatternReportLine                   = "\"REPORT RequestId\""
+	lambdaFloatBitSize                              = 64
+	lambdaInitialSearchSpan                         = time.Minute
+	lambdaKeepFirst                   lambdaRunKeep = 0
+	lambdaKeepLast                    lambdaRunKeep = 1
+	lambdaMillisecondsPerSecond                     = 1000.0
+	lambdaPatternFetchMultiplier                    = 2
+	lambdaPlatformReportType                        = "platform.report"
+	lambdaSplitParts                                = 2
+	lambdaStatusCompleted                           = "COMPLETED"
+	lambdaStatusFailed                              = "FAILED"
 )
 
 var (
@@ -38,6 +41,9 @@ var (
 	lambdaErrorTypePattern = regexp.MustCompile(`Error Type:\s*([A-Za-z0-9._-]+)`)
 	lambdaStatusPattern    = regexp.MustCompile(`Status:\s*([A-Za-z_]+)`)
 )
+
+// lambdaRunKeep selects which end of a time-ordered read is returned.
+type lambdaRunKeep int
 
 type lambdaCollector struct {
 	caches *runCollectorCaches
@@ -140,31 +146,37 @@ func (c *lambdaCollector) collectRuns(ctx context.Context, targetAction, functio
 	return runs, nil
 }
 
+// collectRunsWithPattern returns the newest runs of the window, up to maxResults.
+// FilterLogEvents only reads forward in time, so when the first read fills the limit,
+// the window is read again in slices that start at the end and double in length.
 func (c *lambdaCollector) collectRunsWithPattern(ctx context.Context, functionName string, since, until time.Time, maxResults int, filterPattern string) ([]resourcescore.Run, error) {
-	pageSize := pageSizeForLimit(maxResults, cloudWatchLogsFilterEventsPageSizeMax)
-	input := &cloudwatchlogs.FilterLogEventsInput{LogGroupName: aws.String("/aws/lambda/" + functionName), StartTime: aws.Int64(since.UnixMilli()), FilterPattern: aws.String(filterPattern), Limit: &pageSize}
-	if !until.IsZero() {
-		input.EndTime = aws.Int64(until.UnixMilli())
+	runs, err := c.filterRuns(ctx, functionName, since, until, since, maxResults, filterPattern, lambdaKeepFirst)
+	if err != nil {
+		return nil, fmt.Errorf("read lambda runs for %s: %w", functionName, err)
 	}
-	p := cloudwatchlogs.NewFilterLogEventsPaginator(c.svc, input)
-	runs := make([]resourcescore.Run, 0, maxResults)
-	for p.HasMorePages() {
-		page, err := p.NextPage(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("filter lambda logs for %s: %w", functionName, err)
-		}
-		for eventIndex := range page.Events {
-			run, ok := c.runFromLogEvent(page.Events[eventIndex], since)
-			if !ok {
-				continue
-			}
-			runs = append(runs, run)
-			if len(runs) >= maxResults {
-				return runs, nil
-			}
-		}
+	if len(runs) < maxResults {
+		return runs, nil
 	}
-	return runs, nil
+
+	end := until
+	if end.IsZero() {
+		end = time.Now()
+	}
+	newest := make([]resourcescore.Run, 0, maxResults)
+	for span := lambdaInitialSearchSpan; len(newest) < maxResults && !end.Before(since); span *= 2 {
+		start := end.Add(-span)
+		if start.Before(since) {
+			start = since
+		}
+		sliceRuns, sliceErr := c.filterRuns(ctx, functionName, start, end, since, maxResults-len(newest), filterPattern, lambdaKeepLast)
+		if sliceErr != nil {
+			return nil, fmt.Errorf("read newest lambda runs for %s: %w", functionName, sliceErr)
+		}
+		newest = append(sliceRuns, newest...)
+		// Both bounds of FilterLogEvents are inclusive, in milliseconds.
+		end = start.Add(-time.Millisecond)
+	}
+	return newest, nil
 }
 
 func (c *lambdaCollector) durationSec(message string) int64 {
@@ -190,6 +202,38 @@ func (*lambdaCollector) eventIDOrTime(eventID *string, timestamp time.Time) stri
 		return *eventID
 	}
 	return helpers.FormatRFC3339NanoUTC(timestamp)
+}
+
+// filterRuns reads the log events between start and end in time order and returns the
+// first or the last limit runs, as selected by keep.
+func (c *lambdaCollector) filterRuns(ctx context.Context, functionName string, start, end, since time.Time, limit int, filterPattern string, keep lambdaRunKeep) ([]resourcescore.Run, error) {
+	pageSize := pageSizeForLimit(limit, cloudWatchLogsFilterEventsPageSizeMax)
+	input := &cloudwatchlogs.FilterLogEventsInput{LogGroupName: aws.String("/aws/lambda/" + functionName), StartTime: aws.Int64(start.UnixMilli()), FilterPattern: aws.String(filterPattern), Limit: &pageSize}
+	if !end.IsZero() {
+		input.EndTime = aws.Int64(end.UnixMilli())
+	}
+	p := cloudwatchlogs.NewFilterLogEventsPaginator(c.svc, input)
+	runs := make([]resourcescore.Run, 0, limit)
+	for p.HasMorePages() {
+		page, err := p.NextPage(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("filter lambda logs for %s: %w", functionName, err)
+		}
+		for eventIndex := range page.Events {
+			run, ok := c.runFromLogEvent(page.Events[eventIndex], since)
+			if !ok {
+				continue
+			}
+			runs = append(runs, run)
+			if keep == lambdaKeepFirst && len(runs) >= limit {
+				return runs, nil
+			}
+		}
+		if len(runs) > limit {
+			runs = runs[len(runs)-limit:]
+		}
+	}
+	return runs, nil
 }
 
 func (*lambdaCollector) functionName(functionTarget string) string {

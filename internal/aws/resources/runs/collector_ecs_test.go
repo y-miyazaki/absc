@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	ecstypes "github.com/aws/aws-sdk-go-v2/service/ecs/types"
+
 	"github.com/aws/aws-sdk-go-v2/aws"
 	cloudtrailtypes "github.com/aws/aws-sdk-go-v2/service/cloudtrail/types"
 	resourcescore "github.com/y-miyazaki/absc/internal/aws/resources/core"
@@ -186,5 +188,37 @@ func TestECSCloudTrailResourceIDs(t *testing.T) {
 		if got[idx] != want[idx] {
 			t.Fatalf("resourceIDs[%d] = %q, want %q", idx, got[idx], want[idx])
 		}
+	}
+}
+
+func TestECSCollector_TaskStatus(t *testing.T) {
+	t.Parallel()
+
+	exit := func(code int32) ecstypes.Container { return ecstypes.Container{ExitCode: &code} }
+	tests := []struct {
+		name       string
+		stopCode   ecstypes.TaskStopCode
+		containers []ecstypes.Container
+		want       string
+	}{
+		{name: "success", stopCode: ecstypes.TaskStopCodeEssentialContainerExited, containers: []ecstypes.Container{exit(0)}, want: "STOPPED"},
+		{name: "error exit", stopCode: ecstypes.TaskStopCodeEssentialContainerExited, containers: []ecstypes.Container{exit(1)}, want: "FAILED"},
+		{name: "sidecar stopped after success", stopCode: ecstypes.TaskStopCodeEssentialContainerExited, containers: []ecstypes.Container{exit(0), exit(143)}, want: "STOPPED"},
+		{name: "killed", stopCode: ecstypes.TaskStopCodeEssentialContainerExited, containers: []ecstypes.Container{exit(137)}, want: "FAILED"},
+		{name: "user stop", stopCode: ecstypes.TaskStopCodeUserInitiated, containers: []ecstypes.Container{exit(143)}, want: "STOPPED"},
+		{name: "failed to start", stopCode: ecstypes.TaskStopCodeTaskFailedToStart, want: "FAILED"},
+		{name: "out of memory", containers: []ecstypes.Container{{Reason: aws.String("OutOfMemoryError: killed")}, exit(0)}, want: "FAILED"},
+		{name: "no containers", want: "STOPPED"},
+	}
+
+	for i := range tests {
+		tt := tests[i]
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			task := ecstypes.Task{LastStatus: aws.String("STOPPED"), StopCode: tt.stopCode, Containers: tt.containers}
+			if got := (&ecsCollector{}).taskStatus(&task); got != tt.want {
+				t.Fatalf("taskStatus() = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
