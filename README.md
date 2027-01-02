@@ -232,7 +232,7 @@ ECS note:
 - ABSC backfills older ECS schedule windows by reading CloudTrail management events (`RunTask`) and merges them with ECS API results.
 - The backfill runs only when the window ended more than 1 hour ago. With `--days-ago 0`, ECS tasks that stopped more than about 1 hour ago can therefore be missing.
 
-CloudTrail-backed runs use request-oriented statuses such as `UPDATE_REQUESTED` and `ACTION_REQUESTED`; they indicate that ABSC observed the action request, not that the service exposes authoritative execution duration. ECS backfill runs are reported as `STARTED`.
+CloudTrail-backed runs use request-oriented statuses such as `UPDATE_REQUESTED` and `ACTION_REQUESTED`; they indicate that ABSC observed the action request, not that the service exposes authoritative execution duration. ECS backfill runs are reported as `STARTED`. A request that failed (CloudTrail recorded an `errorCode`) is reported as `FAILED`.
 
 If a target type is not supported for run enrichment, the timeline still shows scheduled slots, but the run list remains empty. ABSC does not apply a generic CloudTrail fallback to unknown target kinds.
 

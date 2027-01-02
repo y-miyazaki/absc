@@ -25,9 +25,9 @@ func newRedshiftCollector(ctSvc *cloudtrail.Client, caches *runCollectorCaches) 
 func (c *redshiftCollector) Collect(ctx context.Context, schedule *resourcescore.Schedule, targetARN, runJobName string, hints TargetHints, opts resourcescore.CollectOptions) ([]resourcescore.Run, error) {
 	_ = targetARN
 	_ = runJobName
-	cacheKey := strings.Join(append([]string{schedule.TargetAction}, hints.RedshiftClusterIDs...), cacheKeySeparator)
+	cacheKey := strings.Join(hints.RedshiftClusterIDs, cacheKeySeparator)
 	description := fmt.Sprintf("Redshift action=%s clusters=%d", schedule.TargetAction, len(hints.RedshiftClusterIDs))
-	runs, err := getCachedRunsForCollector(c.caches, c, cacheKey, description, func() ([]resourcescore.Run, error) {
+	runs, err := getCachedRunsForCollector(c.caches, c, schedule.TargetAction, cacheKey, description, func() ([]resourcescore.Run, error) {
 		return c.collectRuns(ctx, schedule.TargetAction, hints.RedshiftClusterIDs, opts.Since, opts.Until, opts.MaxResults)
 	})
 	if err != nil {

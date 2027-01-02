@@ -40,9 +40,9 @@ func newEC2Collector(ctSvc *cloudtrail.Client, caches *runCollectorCaches) *ec2C
 func (c *ec2Collector) Collect(ctx context.Context, schedule *resourcescore.Schedule, targetARN, runJobName string, hints TargetHints, opts resourcescore.CollectOptions) ([]resourcescore.Run, error) {
 	_ = targetARN
 	_ = runJobName
-	cacheKey := strings.Join(append([]string{schedule.TargetAction}, hints.EC2InstanceIDs...), cacheKeySeparator)
+	cacheKey := strings.Join(hints.EC2InstanceIDs, cacheKeySeparator)
 	description := fmt.Sprintf("EC2 action=%s instances=%d", schedule.TargetAction, len(hints.EC2InstanceIDs))
-	runs, err := getCachedRunsForCollector(c.caches, c, cacheKey, description, func() ([]resourcescore.Run, error) {
+	runs, err := getCachedRunsForCollector(c.caches, c, schedule.TargetAction, cacheKey, description, func() ([]resourcescore.Run, error) {
 		return c.collectRuns(ctx, schedule.TargetAction, hints.EC2InstanceIDs, opts.Since, opts.Until, opts.MaxResults)
 	})
 	if err != nil {

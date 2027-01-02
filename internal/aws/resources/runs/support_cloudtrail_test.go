@@ -267,3 +267,29 @@ func TestGenericCloudTrailRunsFromEvent(t *testing.T) {
 		t.Fatalf("start_at = %q, want %q", got, want)
 	}
 }
+
+func TestCloudTrailRunFromEvent_ErrorCode(t *testing.T) {
+	t.Parallel()
+
+	eventTime := time.Date(testYear, testMonth, testDay, testHour, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name    string
+		payload string
+		want    string
+	}{
+		{name: "succeeded", payload: `{}`, want: "UPDATE_REQUESTED"},
+		{name: "rejected", payload: `{"errorCode":"AccessDenied"}`, want: "FAILED"},
+		{name: "invalid payload", payload: `{`, want: "UPDATE_REQUESTED"},
+	}
+
+	for i := range tests {
+		tt := tests[i]
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			event := &cloudtrailtypes.Event{CloudTrailEvent: aws.String(tt.payload), EventTime: &eventTime}
+			if got := cloudTrailRunFromEvent(event, "id", "UPDATE_REQUESTED").Status; got != tt.want {
+				t.Fatalf("Status = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

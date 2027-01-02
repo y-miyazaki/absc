@@ -50,9 +50,11 @@ func ensureServiceRunCaches(caches *runCollectorCaches, service string) (map[str
 	return runsCache, errCache
 }
 
-func getCachedRunsForCollector(caches *runCollectorCaches, collector RunCollector, key, description string, collectFn func() ([]resourcescore.Run, error)) ([]resourcescore.Run, error) {
+// getCachedRunsForCollector caches per service, target action, and key, because the action
+// decides which history source a collector reads for the same resource.
+func getCachedRunsForCollector(caches *runCollectorCaches, collector RunCollector, targetAction, key, description string, collectFn func() ([]resourcescore.Run, error)) ([]resourcescore.Run, error) {
 	runsCache, errCache := ensureServiceRunCaches(caches, collector.Service())
-	runs, err := getCachedRuns(runsCache, errCache, key, description, collectFn)
+	runs, err := getCachedRuns(runsCache, errCache, targetAction+cacheKeySeparator+key, description, collectFn)
 	if err != nil {
 		return nil, fmt.Errorf("collect cached runs for service %s: %w", collector.Service(), err)
 	}
