@@ -22,10 +22,9 @@ import (
 )
 
 const (
-	awsCronFieldCount     = 6
-	defaultDirPermission  = 0o750
-	defaultFilePermission = 0o644
-	errorsHTMLTemplate    = `<!doctype html>
+	awsCronFieldCount    = 6
+	defaultDirPermission = 0o750
+	errorsHTMLTemplate   = `<!doctype html>
 <html lang="en">
 <head>
 	<meta charset="utf-8" />
@@ -737,10 +736,28 @@ func writeIconAssets(baseDir string) error {
 			return fmt.Errorf("read embedded icon %s: %w", entry.Name(), readErr)
 		}
 		outPath := filepath.Join(iconsDir, entry.Name())
-		if writeErr := os.WriteFile(outPath, b, defaultFilePermission); writeErr != nil { // #nosec G306 -- public icons, same access as the other outputs
+		if writeErr := writeIconFile(outPath, b); writeErr != nil {
 			return fmt.Errorf("write icon file %s: %w", outPath, writeErr)
 		}
 	}
 
+	return nil
+}
+
+// writeIconFile creates the icon like the other outputs, so the umask decides who can read it.
+func writeIconFile(filePath string, content []byte) (retErr error) {
+	f, err := os.Create(filepath.Clean(filePath)) // #nosec G304 -- validated application output path
+	if err != nil {
+		return fmt.Errorf("create: %w", err)
+	}
+	defer func() {
+		if closeErr := f.Close(); closeErr != nil && retErr == nil {
+			retErr = fmt.Errorf("close: %w", closeErr)
+		}
+	}()
+
+	if _, writeErr := f.Write(content); writeErr != nil {
+		return fmt.Errorf("write: %w", writeErr)
+	}
 	return nil
 }

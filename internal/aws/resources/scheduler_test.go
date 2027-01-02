@@ -4,7 +4,7 @@ package resources
 
 import (
 	"context"
-	"io"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -251,7 +251,7 @@ func TestSchedulerCollector_CollectWithoutTarget(t *testing.T) {
 		if r.URL.Path == "/schedules" {
 			body = `{"Schedules":[{"Name":"no-target","GroupName":"default"}]}`
 		}
-		if _, err := io.WriteString(w, body); err != nil {
+		if err := json.NewEncoder(w).Encode(json.RawMessage(body)); err != nil {
 			t.Errorf("write response: %v", err)
 		}
 	}))

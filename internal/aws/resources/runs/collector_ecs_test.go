@@ -3,8 +3,8 @@ package runs
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -240,7 +240,7 @@ func TestECSCollector_CollectRunsFromAPIListsTaskThatFailedToStart(t *testing.T)
 		if strings.HasSuffix(r.Header.Get("X-Amz-Target"), ".DescribeTasks") {
 			body = fmt.Sprintf(`{"tasks":[{"taskArn":"arn:aws:ecs:ap-northeast-1:123456789012:task/c/t1","lastStatus":"STOPPED","stopCode":"TaskFailedToStart","createdAt":%d}]}`, since.Add(time.Hour).Unix())
 		}
-		if _, err := io.WriteString(w, body); err != nil {
+		if err := json.NewEncoder(w).Encode(json.RawMessage(body)); err != nil {
 			t.Errorf("write response: %v", err)
 		}
 	}))

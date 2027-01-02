@@ -1053,8 +1053,7 @@
                         '<option value="">all</option>' +
                         triggers
                             .map(
-                                (v) =>
-                                    "<option>" + escapeHTML(v) + "</option>",
+                                (v) => "<option>" + escapeHTML(v) + "</option>",
                             )
                             .join("");
                     trigger.onchange = render;
