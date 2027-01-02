@@ -22,10 +22,9 @@ import (
 )
 
 const (
-	awsCronFieldCount     = 6
-	defaultDirPermission  = 0o750
-	defaultFilePermission = 0o600
-	errorsHTMLTemplate    = `<!doctype html>
+	awsCronFieldCount    = 6
+	defaultDirPermission = 0o750
+	errorsHTMLTemplate   = `<!doctype html>
 <html lang="en">
 <head>
 	<meta charset="utf-8" />
@@ -256,11 +255,14 @@ func BuildOutputWithOptions(accountID string, now, since time.Time, loc *time.Lo
 			})
 		}
 
+		// rate() slots are counted from 00:00, not from the real start time, so they can
+		// neither hide a run nor show a missed one.
+		isRate := strings.HasPrefix(strings.TrimSpace(s.ScheduleExpression), "rate(")
 		alignedRuns := make([]Run, 0, len(windowRuns))
 		misalignedRuns := make([]Run, 0)
 		for runIndex := range windowRuns {
 			run := windowRuns[runIndex]
-			if runOverlapsScheduledSlots(&run, slots, dayStart) {
+			if isRate || runOverlapsScheduledSlots(&run, slots, dayStart) {
 				alignedRuns = append(alignedRuns, run)
 				continue
 			}
@@ -283,9 +285,6 @@ func BuildOutputWithOptions(accountID string, now, since time.Time, loc *time.Lo
 		}
 		emitSlotIssues := runInSlotCategory == runInSlotCategoryObservable
 		var slotIssues []SlotRunIssue
-		// rate() slots are counted from 00:00, not from the real start time, so a missing
-		// overlap does not show a missed run.
-		isRate := strings.HasPrefix(strings.TrimSpace(s.ScheduleExpression), "rate(")
 		if s.Enabled && emitSlotIssues && !isRate {
 			issueReason := slotIssueNoRunInWindow
 			if s.RunsCapped {
@@ -564,23 +563,26 @@ func buildSlotLabel(windowStart time.Time, slotIndex int) string {
 	return start.Format(slotLabelTimeLayout) + " - " + end.Format(slotLabelTimeLayout)
 }
 
+// parseRunSpan parses the start and end of a run. A missing or invalid end means the
+// run is treated as an instant at its start.
+func parseRunSpan(startAt, endAt string) (start, end time.Time, ok bool) {
+	start, err := time.Parse(time.RFC3339, strings.TrimSpace(startAt))
+	if err != nil {
+		return time.Time{}, time.Time{}, false
+	}
+	end = start
+	if parsedEnd, parseErr := time.Parse(time.RFC3339, strings.TrimSpace(endAt)); parseErr == nil {
+		end = parsedEnd
+	}
+	return start, end, true
+}
+
 func slotHasRunOverlap(slotIndex int, runs []Run, windowStart time.Time) bool {
 	slotStart := windowStart.Add(time.Duration(slotIndex*slotMinutes) * time.Minute)
 	slotEnd := slotStart.Add(time.Duration(slotMinutes) * time.Minute)
 	for runIndex := range runs {
-		r := runs[runIndex]
-		start, err := time.Parse(time.RFC3339, strings.TrimSpace(r.StartAt))
-		if err != nil {
-			continue
-		}
-		end := start
-		trimmedEnd := strings.TrimSpace(r.EndAt)
-		if trimmedEnd != "" {
-			if parsedEnd, parseErr := time.Parse(time.RFC3339, trimmedEnd); parseErr == nil {
-				end = parsedEnd
-			}
-		}
-		if start.Before(slotEnd) && (end.Equal(slotStart) || end.After(slotStart)) {
+		start, end, ok := parseRunSpan(runs[runIndex].StartAt, runs[runIndex].EndAt)
+		if ok && start.Before(slotEnd) && !end.Before(slotStart) {
 			return true
 		}
 	}
@@ -616,34 +618,20 @@ func formatDisplayTimestamp(value string, loc *time.Location) string {
 }
 
 func runOverlapsWindow(startAt, endAt string, windowStart, windowEnd time.Time) bool {
-	start, err := time.Parse(time.RFC3339, strings.TrimSpace(startAt))
-	if err != nil {
+	start, end, ok := parseRunSpan(startAt, endAt)
+	if !ok {
 		return true
 	}
-	end := start
-	trimmedEnd := strings.TrimSpace(endAt)
-	if trimmedEnd != "" {
-		if parsedEnd, parseErr := time.Parse(time.RFC3339, trimmedEnd); parseErr == nil {
-			end = parsedEnd
-		}
-	}
-	return start.Before(windowEnd) && (end.Equal(windowStart) || end.After(windowStart))
+	return start.Before(windowEnd) && !end.Before(windowStart)
 }
 
 func runOverlapsScheduledSlots(run *Run, slots []int, windowStart time.Time) bool {
 	if len(slots) != slotsPerTimelineDay {
 		return true
 	}
-	start, err := time.Parse(time.RFC3339, strings.TrimSpace(run.StartAt))
-	if err != nil {
+	start, end, ok := parseRunSpan(run.StartAt, run.EndAt)
+	if !ok {
 		return true
-	}
-	end := start
-	trimmedEnd := strings.TrimSpace(run.EndAt)
-	if trimmedEnd != "" {
-		if parsedEnd, parseErr := time.Parse(time.RFC3339, trimmedEnd); parseErr == nil {
-			end = parsedEnd
-		}
 	}
 
 	windowEnd := windowStart.Add(hoursPerDay * time.Hour)
@@ -687,28 +675,19 @@ func convertRFC3339ToLocation(value string, loc *time.Location) string {
 	return helpers.ConvertRFC3339ToLocation(value, loc)
 }
 
-func remapFallbackSlots(slots []int, now time.Time, srcLoc, dstLoc *time.Location) []int {
+// remapFallbackSlots converts a wall-clock slot template of srcLoc into the display
+// window. Display slots are elapsed time from the window start, so each one looks up the
+// source wall clock at its last instant. This also holds on daylight saving days.
+func remapFallbackSlots(slots []int, windowStart time.Time, srcLoc, dstLoc *time.Location) []int {
 	if len(slots) != slotsPerTimelineDay {
 		return slots
 	}
-	if srcLoc.String() == dstLoc.String() {
-		copied := make([]int, len(slots))
-		copy(copied, slots)
-		return copied
-	}
 
 	result := make([]int, len(slots))
-	sourceDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, srcLoc)
-	for i, v := range slots {
-		if v != 1 {
-			continue
-		}
-		sourceTime := sourceDay.Add(time.Duration(i*slotMinutes) * time.Minute)
-		destinationTime := sourceTime.In(dstLoc)
-		idx := destinationTime.Hour()*slotsPerHour + (destinationTime.Minute() / minutesPerSlot)
-		if idx >= 0 && idx < len(result) {
-			result[idx] = 1
-		}
+	dayStart := time.Date(windowStart.Year(), windowStart.Month(), windowStart.Day(), 0, 0, 0, 0, dstLoc)
+	for i := range result {
+		lastInstant := dayStart.Add(time.Duration((i+1)*slotMinutes)*time.Minute - time.Nanosecond).In(srcLoc)
+		result[i] = slots[lastInstant.Hour()*slotsPerHour+lastInstant.Minute()/minutesPerSlot]
 	}
 	return result
 }
@@ -757,10 +736,28 @@ func writeIconAssets(baseDir string) error {
 			return fmt.Errorf("read embedded icon %s: %w", entry.Name(), readErr)
 		}
 		outPath := filepath.Join(iconsDir, entry.Name())
-		if writeErr := os.WriteFile(outPath, b, defaultFilePermission); writeErr != nil {
+		if writeErr := writeIconFile(outPath, b); writeErr != nil {
 			return fmt.Errorf("write icon file %s: %w", outPath, writeErr)
 		}
 	}
 
+	return nil
+}
+
+// writeIconFile creates the icon like the other outputs, so the umask decides who can read it.
+func writeIconFile(filePath string, content []byte) (retErr error) {
+	f, err := os.Create(filepath.Clean(filePath)) // #nosec G304 -- validated application output path
+	if err != nil {
+		return fmt.Errorf("create: %w", err)
+	}
+	defer func() {
+		if closeErr := f.Close(); closeErr != nil && retErr == nil {
+			retErr = fmt.Errorf("close: %w", closeErr)
+		}
+	}()
+
+	if _, writeErr := f.Write(content); writeErr != nil {
+		return fmt.Errorf("write: %w", writeErr)
+	}
 	return nil
 }

@@ -3,9 +3,16 @@
 package resources
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/scheduler"
 )
 
 func TestSchedulerCollector_Name(t *testing.T) {
@@ -233,5 +240,33 @@ func TestResolveSchedulerRunTarget_RedshiftClusterIdentifier(t *testing.T) {
 
 	if len(got.hints.RedshiftClusterIDs) != 1 || got.hints.RedshiftClusterIDs[0] != "prd-cluster" {
 		t.Fatalf("RedshiftClusterIDs = %#v, want [\"prd-cluster\"]", got.hints.RedshiftClusterIDs)
+	}
+}
+
+func TestSchedulerCollector_CollectWithoutTarget(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := `{"Name":"no-target","GroupName":"default","State":"ENABLED","ScheduleExpression":"rate(1 day)"}`
+		if r.URL.Path == "/schedules" {
+			body = `{"Schedules":[{"Name":"no-target","GroupName":"default"}]}`
+		}
+		if err := json.NewEncoder(w).Encode(json.RawMessage(body)); err != nil {
+			t.Errorf("write response: %v", err)
+		}
+	}))
+	t.Cleanup(server.Close)
+	collector := &SchedulerCollector{region: "ap-northeast-1", svc: scheduler.New(scheduler.Options{
+		BaseEndpoint: aws.String(server.URL),
+		Region:       "ap-northeast-1",
+		Credentials:  aws.AnonymousCredentials{},
+	})}
+
+	schedules, errs := collector.Collect(context.Background(), CollectOptions{})
+	if len(errs) != 0 || len(schedules) != 1 {
+		t.Fatalf("Collect() = %d schedules, errors %v", len(schedules), errs)
+	}
+	if got := schedules[0]; got.TargetKind != "other" || got.TargetService != "Other" {
+		t.Fatalf("target = %q / %q", got.TargetKind, got.TargetService)
 	}
 }

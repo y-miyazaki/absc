@@ -2,8 +2,17 @@
 package runs
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	cloudtrailtypes "github.com/aws/aws-sdk-go-v2/service/cloudtrail/types"
@@ -158,21 +167,94 @@ func TestLambdaDurationSec(t *testing.T) {
 	}
 }
 
-func TestLambdaCollector_DeduplicationByRequestID(t *testing.T) {
+// newLogsServer serves FilterLogEvents for the given event timestamps (Unix milliseconds).
+// Both filter patterns match the same events, and the event ID is the timestamp.
+func newLogsServer(t *testing.T, timestamps []int64, calls *atomic.Int32) *cloudwatchlogs.Client {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		var input struct {
+			StartFromHead *bool  `json:"startFromHead"`
+			StartTime     int64  `json:"startTime"`
+			EndTime       int64  `json:"endTime"`
+			Limit         int    `json:"limit"`
+			NextToken     string `json:"nextToken"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+			t.Errorf("decode request: %v", err)
+		}
+		matched := make([]map[string]any, 0)
+		for _, ts := range timestamps {
+			if ts >= input.StartTime && ts <= input.EndTime {
+				matched = append(matched, map[string]any{"eventId": strconv.FormatInt(ts, 10), "timestamp": ts, "message": "REPORT RequestId: a Duration: 1.00 ms"})
+			}
+		}
+		if input.StartFromHead != nil && !*input.StartFromHead {
+			slices.Reverse(matched)
+		}
+		offset, _ := strconv.Atoi(input.NextToken)
+		end := min(offset+input.Limit, len(matched))
+		output := map[string]any{"events": matched[offset:end]}
+		if end < len(matched) {
+			output["nextToken"] = strconv.Itoa(end)
+		}
+		w.Header().Set("Content-Type", "application/x-amz-json-1.1")
+		if err := json.NewEncoder(w).Encode(output); err != nil {
+			t.Errorf("encode response: %v", err)
+		}
+	}))
+	t.Cleanup(server.Close)
+	return cloudwatchlogs.New(cloudwatchlogs.Options{
+		BaseEndpoint: aws.String(server.URL),
+		Region:       "ap-northeast-1",
+		Credentials:  aws.AnonymousCredentials{},
+	})
+}
+
+func TestLambdaCollector_CollectRunsKeepsNewestUniqueRuns(t *testing.T) {
 	t.Parallel()
 
-	// Verify that deduplication by RequestID works correctly.
-	// Two runs with the same RequestID should be deduplicated using the RequestID map.
-	eventID := "request-id-001"
+	since := time.Date(testYear, testMonth, testDay, 0, 0, 0, 0, time.UTC)
+	until := since.Add(24 * time.Hour)
+	// One run per minute for the first ten hours of the window.
+	timestamps := make([]int64, 600)
+	for i := range timestamps {
+		timestamps[i] = since.Add(time.Duration(i) * time.Minute).UnixMilli()
+	}
 
-	// Simulate the deduplication logic: map[RequestID]Run
-	// Two runs with the same RequestID will overwrite in the map, resulting in one entry.
-	runsByID := make(map[string]int)
-	runsByID[eventID] = 1 // First occurrence
-	runsByID[eventID] = 2 // Second occurrence (overwrites)
+	tests := []struct {
+		name       string
+		maxResults int
+		wantLen    int
+	}{
+		{name: "under the limit", maxResults: 1000, wantLen: 600},
+		{name: "over the limit", maxResults: 5, wantLen: 5},
+	}
 
-	if len(runsByID) != 1 {
-		t.Fatalf("expected 1 unique run after dedup by RequestID, got %d", len(runsByID))
+	for i := range tests {
+		tt := tests[i]
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var calls atomic.Int32
+			collector := &lambdaCollector{svc: newLogsServer(t, timestamps, &calls)}
+			got, err := collector.collectRuns(context.Background(), "", testMyFunction, since, until, tt.maxResults)
+			if err != nil {
+				t.Fatalf("collectRuns() error = %v", err)
+			}
+			if len(got) != tt.wantLen {
+				t.Fatalf("len(runs) = %d, want %d", len(got), tt.wantLen)
+			}
+			// One page per filter pattern, however many events the window holds.
+			if n := calls.Load(); n != 2 {
+				t.Fatalf("FilterLogEvents calls = %d, want 2", n)
+			}
+			for j := range got {
+				want := strconv.FormatInt(timestamps[len(timestamps)-1-j], 10)
+				if got[j].RunID != want {
+					t.Fatalf("runs[%d].RunID = %s, want %s", j, got[j].RunID, want)
+				}
+			}
+		})
 	}
 }
 

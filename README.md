@@ -220,7 +220,7 @@ Additional CloudTrail-backed request history is used for:
 - Non-primary actions on Lambda, ECS, Batch, Glue, and Step Functions targets
 - Request-oriented actions for EC2, RDS, and Redshift targets (EventBridge Scheduler `aws-sdk` targets only)
 
-Lambda invocations are read only from the `/aws/lambda/<function-name>` log group, so functions that log to a custom log group show no runs.
+Lambda invocations are read only from the `/aws/lambda/<function-name>` log group, so functions that log to a custom log group show no runs. When a function has more runs than `--max-results`, the newest ones are kept.
 
 Runs are matched to the target resource, not to the schedule that started them. For example, a manually started Step Functions execution or Lambda invocation is listed too.
 
@@ -229,6 +229,7 @@ Event-triggered rules and `at()` schedules have no scheduled slots, so their run
 ECS note:
 
 - ECS stopped task history from ECS APIs is short-lived (approximately 1 hour).
+- A stopped task is shown as failed when it did not start, ran out of memory, or a container exited with an error code. This applies only to tasks the ECS API still returns, and it does not check which containers are essential, so a failing sidecar also marks the task as failed and an essential container killed next to a successful sidecar does not.
 - ABSC backfills older ECS schedule windows by reading CloudTrail management events (`RunTask`) and merges them with ECS API results.
 - The backfill runs only when the window ended more than 1 hour ago. With `--days-ago 0`, ECS tasks that stopped more than about 1 hour ago can therefore be missing.
 

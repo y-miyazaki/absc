@@ -2,8 +2,18 @@
 package runs
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/aws/aws-sdk-go-v2/service/ecs"
+
+	ecstypes "github.com/aws/aws-sdk-go-v2/service/ecs/types"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	cloudtrailtypes "github.com/aws/aws-sdk-go-v2/service/cloudtrail/types"
@@ -186,5 +196,67 @@ func TestECSCloudTrailResourceIDs(t *testing.T) {
 		if got[idx] != want[idx] {
 			t.Fatalf("resourceIDs[%d] = %q, want %q", idx, got[idx], want[idx])
 		}
+	}
+}
+
+func TestECSCollector_TaskStatus(t *testing.T) {
+	t.Parallel()
+
+	exit := func(code int32) ecstypes.Container { return ecstypes.Container{ExitCode: &code} }
+	tests := []struct {
+		name       string
+		stopCode   ecstypes.TaskStopCode
+		containers []ecstypes.Container
+		want       string
+	}{
+		{name: "success", stopCode: ecstypes.TaskStopCodeEssentialContainerExited, containers: []ecstypes.Container{exit(0)}, want: "STOPPED"},
+		{name: "error exit", stopCode: ecstypes.TaskStopCodeEssentialContainerExited, containers: []ecstypes.Container{exit(1)}, want: "FAILED"},
+		{name: "sidecar stopped after success", stopCode: ecstypes.TaskStopCodeEssentialContainerExited, containers: []ecstypes.Container{exit(0), exit(143)}, want: "STOPPED"},
+		{name: "killed", stopCode: ecstypes.TaskStopCodeEssentialContainerExited, containers: []ecstypes.Container{exit(137)}, want: "FAILED"},
+		{name: "user stop", stopCode: ecstypes.TaskStopCodeUserInitiated, containers: []ecstypes.Container{exit(143)}, want: "STOPPED"},
+		{name: "failed to start", stopCode: ecstypes.TaskStopCodeTaskFailedToStart, want: "FAILED"},
+		{name: "out of memory", containers: []ecstypes.Container{{Reason: aws.String("OutOfMemoryError: killed")}, exit(0)}, want: "FAILED"},
+		{name: "no containers", want: "STOPPED"},
+	}
+
+	for i := range tests {
+		tt := tests[i]
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			task := ecstypes.Task{LastStatus: aws.String("STOPPED"), StopCode: tt.stopCode, Containers: tt.containers}
+			if got := (&ecsCollector{}).taskStatus(&task); got != tt.want {
+				t.Fatalf("taskStatus() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestECSCollector_CollectRunsFromAPIListsTaskThatFailedToStart(t *testing.T) {
+	t.Parallel()
+
+	since := time.Date(testYear, testMonth, testDay, 0, 0, 0, 0, time.UTC)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := `{"taskArns":["arn:aws:ecs:ap-northeast-1:123456789012:task/c/t1"]}`
+		if strings.HasSuffix(r.Header.Get("X-Amz-Target"), ".DescribeTasks") {
+			body = fmt.Sprintf(`{"tasks":[{"taskArn":"arn:aws:ecs:ap-northeast-1:123456789012:task/c/t1","lastStatus":"STOPPED","stopCode":"TaskFailedToStart","createdAt":%d}]}`, since.Add(time.Hour).Unix())
+		}
+		if err := json.NewEncoder(w).Encode(json.RawMessage(body)); err != nil {
+			t.Errorf("write response: %v", err)
+		}
+	}))
+	t.Cleanup(server.Close)
+	collector := &ecsCollector{ecsSvc: ecs.New(ecs.Options{
+		BaseEndpoint: aws.String(server.URL),
+		Region:       "ap-northeast-1",
+		Credentials:  aws.AnonymousCredentials{},
+	})}
+
+	got, err := collector.collectRunsFromAPI(context.Background(), "c", "", "", since, since.Add(24*time.Hour), 10)
+	if err != nil {
+		t.Fatalf("collectRunsFromAPI() error = %v", err)
+	}
+	// The same ARN is listed for both desired statuses.
+	if len(got) == 0 || got[0].Status != "FAILED" || got[0].StartAt != "2026-03-18T01:00:00Z" {
+		t.Fatalf("collectRunsFromAPI() = %+v", got)
 	}
 }

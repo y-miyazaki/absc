@@ -34,6 +34,9 @@ const (
 )
 
 var (
+	// lambdaNewestFirstSince is the oldest start time FilterLogEvents accepts with StartFromHead=false.
+	lambdaNewestFirstSince = time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)
+
 	lambdaDurationPattern  = regexp.MustCompile(`Duration:\s*(\d+(?:\.\d+)?)\s*ms`)
 	lambdaErrorTypePattern = regexp.MustCompile(`Error Type:\s*([A-Za-z0-9._-]+)`)
 	lambdaStatusPattern    = regexp.MustCompile(`Status:\s*([A-Za-z_]+)`)
@@ -140,9 +143,12 @@ func (c *lambdaCollector) collectRuns(ctx context.Context, targetAction, functio
 	return runs, nil
 }
 
+// collectRunsWithPattern returns up to maxResults runs, newest first.
+// FilterLogEvents cannot read newest first before lambdaNewestFirstSince, so such a
+// window is read from its start instead.
 func (c *lambdaCollector) collectRunsWithPattern(ctx context.Context, functionName string, since, until time.Time, maxResults int, filterPattern string) ([]resourcescore.Run, error) {
 	pageSize := pageSizeForLimit(maxResults, cloudWatchLogsFilterEventsPageSizeMax)
-	input := &cloudwatchlogs.FilterLogEventsInput{LogGroupName: aws.String("/aws/lambda/" + functionName), StartTime: aws.Int64(since.UnixMilli()), FilterPattern: aws.String(filterPattern), Limit: &pageSize}
+	input := &cloudwatchlogs.FilterLogEventsInput{LogGroupName: aws.String("/aws/lambda/" + functionName), StartTime: aws.Int64(since.UnixMilli()), FilterPattern: aws.String(filterPattern), Limit: &pageSize, StartFromHead: aws.Bool(since.Before(lambdaNewestFirstSince))}
 	if !until.IsZero() {
 		input.EndTime = aws.Int64(until.UnixMilli())
 	}

@@ -22,6 +22,10 @@ const (
 	ecsCloudTrailEventName         = "RunTask"
 	ecsCloudTrailResourceIDCap     = 4
 	ecsRunStatusStarted            = "STARTED"
+	ecsRunStatusFailed             = "FAILED"
+	ecsTaskStatusStopped           = "STOPPED"
+	exitCodeSigkill                = 137
+	exitCodeSigterm                = 143
 	ecsStoppedTaskRetentionApprox  = time.Hour
 	ecsTimelineWindowDuration      = 24 * time.Hour
 	ecsDescribeTasksBatchSize      = 100
@@ -287,13 +291,18 @@ func (c *ecsCollector) collectRunsFromAPI(ctx context.Context, clusterARN, taskD
 			if startedBy != "" && aws.ToString(task.StartedBy) != startedBy {
 				continue
 			}
-			if task.StartedAt == nil || task.StartedAt.Before(since) || (!until.IsZero() && task.StartedAt.After(until)) {
+			startedAt := task.StartedAt
+			// A task that failed to start has no start time; list it at its creation.
+			if startedAt == nil && task.StopCode == ecstypes.TaskStopCodeTaskFailedToStart {
+				startedAt = task.CreatedAt
+			}
+			if startedAt == nil || startedAt.Before(since) || (!until.IsZero() && startedAt.After(until)) {
 				continue
 			}
-			run := resourcescore.Run{RunID: helpers.ResourceNameFromARN(aws.ToString(task.TaskArn)), Status: aws.ToString(task.LastStatus), StartAt: helpers.FormatRFC3339UTC(*task.StartedAt), SourceService: "ecs"}
+			run := resourcescore.Run{RunID: helpers.ResourceNameFromARN(aws.ToString(task.TaskArn)), Status: c.taskStatus(&task), StartAt: helpers.FormatRFC3339UTC(*startedAt), SourceService: "ecs"}
 			if task.StoppedAt != nil && !task.StoppedAt.IsZero() {
 				run.EndAt = helpers.FormatRFC3339UTC(*task.StoppedAt)
-				duration := int64(task.StoppedAt.Sub(*task.StartedAt).Seconds())
+				duration := int64(task.StoppedAt.Sub(*startedAt).Seconds())
 				run.DurationSec = &duration
 			}
 			runs = append(runs, run)
@@ -415,4 +424,39 @@ func (*ecsCollector) runsFromGenericCloudTrailEvent(event *cloudtrailtypes.Event
 		since,
 		ecsCloudTrailRequestResourceKeys,
 	)
+}
+
+// taskStatus returns the last status of the task, or FAILED for a stopped task that failed.
+// A task with sidecars stops them with SIGTERM or SIGKILL (exit 143 or 137) when its
+// essential container exits, so those codes alone do not mean failure.
+func (*ecsCollector) taskStatus(task *ecstypes.Task) string {
+	status := aws.ToString(task.LastStatus)
+	if status != ecsTaskStatusStopped {
+		return status
+	}
+	if task.StopCode == ecstypes.TaskStopCodeTaskFailedToStart {
+		return ecsRunStatusFailed
+	}
+	succeeded, signalled := false, false
+	for i := range task.Containers {
+		container := &task.Containers[i]
+		if strings.Contains(aws.ToString(container.Reason), "OutOfMemory") {
+			return ecsRunStatusFailed
+		}
+		if container.ExitCode == nil {
+			continue
+		}
+		switch *container.ExitCode {
+		case 0:
+			succeeded = true
+		case exitCodeSigkill, exitCodeSigterm:
+			signalled = true
+		default:
+			return ecsRunStatusFailed
+		}
+	}
+	if signalled && !succeeded && task.StopCode == ecstypes.TaskStopCodeEssentialContainerExited {
+		return ecsRunStatusFailed
+	}
+	return status
 }

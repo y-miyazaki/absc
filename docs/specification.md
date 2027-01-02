@@ -211,6 +211,8 @@ In the Build stage, every run collected within the display window is tested agai
 
 A run is **aligned** if its time interval overlaps at least one slot that carries `1` (a scheduled slot). A run is **misaligned** if it overlaps no scheduled slot.
 
+A `rate()` schedule is the exception: its slot template does not follow the real start time, so all of its window runs are treated as aligned.
+
 By default, only aligned runs are included in the per-schedule `runs` array in the output. Misaligned runs are recorded separately in the top-level `alignment_issues` array with the reason `"run does not overlap any scheduled slot in the displayed window"`.
 
 When `--include-non-slot-runs` is set, all window runs are included in the per-schedule `runs` array regardless of slot alignment. The `alignment_issues` array is still populated with misaligned entries.

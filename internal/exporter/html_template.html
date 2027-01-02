@@ -1053,8 +1053,7 @@
                         '<option value="">all</option>' +
                         triggers
                             .map(
-                                (v) =>
-                                    "<option>" + escapeHTML(v) + "</option>",
+                                (v) => "<option>" + escapeHTML(v) + "</option>",
                             )
                             .join("");
                     trigger.onchange = render;
@@ -1379,6 +1378,9 @@
                 };
 
                 dialog.addEventListener("click", (event) => {
+                    // Keyboard clicks on the controls report (0, 0); only clicks on the
+                    // dialog itself (padding or backdrop) can be outside.
+                    if (event.target !== dialog) return;
                     const rect = dialog.getBoundingClientRect();
                     const inside =
                         event.clientX >= rect.left &&
@@ -2232,7 +2234,12 @@
                                 .trim()
                                 .startsWith("rate(");
                             const missingSlotWarning =
-                                !isRate && scheduled && slotRuns.length === 0
+                                !isRate &&
+                                s.enabled !== false &&
+                                scheduled &&
+                                (s.run_in_slot_category !== "observable" ||
+                                    (s.slots || [])[i] === 1) &&
+                                slotRuns.length === 0
                                     ? '<div style="margin-top:6px;padding:6px;border-radius:6px;background:#3a2a0a;color:#ffd28a;font-size:11px">' +
                                       (s.run_in_slot_category ===
                                       "not_observable_target"

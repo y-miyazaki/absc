@@ -5,6 +5,7 @@ package exporter
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -1001,5 +1002,75 @@ func TestWriteHTML_WritesIconAssets(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "assets", "icons", "lambda.svg")); err != nil {
 		t.Fatalf("icon asset not written: %v", err)
+	}
+}
+
+func TestRemapFallbackSlots(t *testing.T) {
+	t.Parallel()
+
+	newYork, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatalf("time.LoadLocation() error = %v", err)
+	}
+	kathmandu, err := time.LoadLocation("Asia/Kathmandu")
+	if err != nil {
+		t.Fatalf("time.LoadLocation() error = %v", err)
+	}
+	springForward := time.Date(2026, 3, 8, 0, 0, 0, 0, newYork)
+
+	tests := []struct {
+		name       string
+		start      time.Time
+		src        *time.Location
+		dst        *time.Location
+		sourceSlot int
+		want       []int
+	}{
+		{name: "same zone", start: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), src: time.UTC, dst: time.UTC, sourceSlot: 18, want: []int{18}},
+		{name: "daylight saving day", start: springForward, src: newYork, dst: newYork, sourceSlot: 18, want: []int{12}},
+		// 00:00 in Kathmandu (+05:45) is 18:15 UTC, which is in the 18:10 slot.
+		{name: "45 minute offset", start: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), src: kathmandu, dst: time.UTC, sourceSlot: 0, want: []int{109}},
+	}
+
+	for i := range tests {
+		tt := tests[i]
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			slots := make([]int, 144)
+			slots[tt.sourceSlot] = 1
+			got := make([]int, 0)
+			for idx, v := range remapFallbackSlots(slots, tt.start, tt.src, tt.dst) {
+				if v == 1 {
+					got = append(got, idx)
+				}
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Fatalf("remapFallbackSlots() set %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestBuildOutput_RateRunsAreNotHidden(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 3, 19, 1, 0, 0, 0, time.UTC)
+	slots := make([]int, 144)
+	slots[0] = 1
+
+	out := BuildOutput("123456789012", now, now.Add(-24*time.Hour), time.UTC, []resources.Schedule{{
+		ID:                 "rate",
+		ScheduleExpression: "rate(1 day)",
+		TargetKind:         "lambda",
+		Enabled:            true,
+		Slots:              slots,
+		Runs:               []resources.Run{{RunID: "r1", Status: "FAILED", StartAt: "2026-03-18T13:05:00Z"}},
+	}}, nil)
+
+	if got := len(out.Schedules[0].Runs); got != 1 {
+		t.Fatalf("len(runs) = %d, want 1", got)
+	}
+	if got := len(out.Alignment); got != 0 {
+		t.Fatalf("len(alignment_issues) = %d, want 0", got)
 	}
 }
