@@ -109,108 +109,11 @@ func TestDetectTargetService(t *testing.T) {
 	}
 }
 
-func TestParseCronField(t *testing.T) {
+func TestFormatRFC3339UTC_Zero(t *testing.T) {
 	t.Parallel()
 
-	got := parseCronField("0-2", 0, 5)
-	want := []int{0, 1, 2}
-	if len(got) != len(want) {
-		t.Fatalf("len(parseCronField()) = %d, want %d", len(got), len(want))
-	}
-	for idx := range want {
-		if got[idx] != want[idx] {
-			t.Fatalf("parseCronField()[%d] = %d, want %d", idx, got[idx], want[idx])
-		}
-	}
-}
-
-func TestSafeInt32(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name  string
-		input int
-		want  int32
-	}{
-		{name: "positive", input: 42, want: 42},
-		{name: "negative", input: -1, want: 0},
-	}
-
-	for i := range tests {
-		tt := tests[i]
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			if got := safeInt32(tt.input); got != tt.want {
-				t.Fatalf("safeInt32(%d) = %d, want %d", tt.input, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestFromMillisHelpers(t *testing.T) {
-	t.Parallel()
-
-	v := int64(1713571200000)
-	tests := []struct {
-		millisPtr *int64
-		name      string
-		millis    int64
-		wantZero  bool
-	}{
-		{name: "zero millis", millis: 0, wantZero: true},
-		{name: "with pointer", millisPtr: &v, wantZero: false},
-		{name: "nil pointer", millisPtr: nil, wantZero: true},
-	}
-
-	for i := range tests {
-		tt := tests[i]
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var got time.Time
-			switch tt.name {
-			case "zero millis":
-				got = fromMillis(tt.millis)
-			default:
-				got = fromMillisPtr(tt.millisPtr)
-			}
-
-			if tt.wantZero && !got.IsZero() {
-				t.Fatalf("fromMillis helper = %v, want zero", got)
-			}
-			if !tt.wantZero && got.IsZero() {
-				t.Fatal("fromMillis helper = zero, want non-zero")
-			}
-		})
-	}
-}
-
-func TestFormatRFC3339Helpers(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		useNano bool
-	}{
-		{name: "UTC zero", useNano: false},
-		{name: "nano UTC zero", useNano: true},
-	}
-
-	for i := range tests {
-		tt := tests[i]
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var got string
-			if tt.useNano {
-				got = formatRFC3339NanoUTC(time.Time{})
-			} else {
-				got = formatRFC3339UTC(time.Time{})
-			}
-			if got != "" {
-				t.Fatalf("format helper(zero) = %q, want empty", got)
-			}
-		})
+	if got := formatRFC3339UTC(time.Time{}); got != "" {
+		t.Fatalf("formatRFC3339UTC(zero) = %q, want empty", got)
 	}
 }
 

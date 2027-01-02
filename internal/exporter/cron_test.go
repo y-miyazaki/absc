@@ -289,6 +289,10 @@ func TestBuildOutput_RemapSlotsFromScheduleTimezoneToUTC(t *testing.T) {
 	if got, want := gotSlots[9*6], 0; got != want {
 		t.Fatalf("slots[54] = %d, want %d", got, want)
 	}
+	// The collector slot template (09:00 JST) is remapped into display_slots.
+	if got, want := out.Schedules[0].DisplaySlots[0], 1; got != want {
+		t.Fatalf("display_slots[0] = %d, want %d", got, want)
+	}
 }
 
 func TestBuildOutput_SlotRunIssues_NoRunInWindow(t *testing.T) {

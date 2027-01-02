@@ -169,11 +169,6 @@ func regionArg(cmd *cli.Command) string {
 			return v
 		}
 	}
-	if cmd.IsSet(regionFlagName) {
-		if v := strings.TrimSpace(cmd.String(regionFlagName)); v != "" {
-			return v
-		}
-	}
 	if v := strings.TrimSpace(cmd.String(regionFlagName)); v != "" {
 		return v
 	}
