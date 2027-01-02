@@ -4,7 +4,6 @@ Thank you for your interest in contributing to ABSC! This document provides guid
 
 ## Table of Contents
 
-- [Code of Conduct](#code-of-conduct)
 - [Getting Started](#getting-started)
 - [Development Setup](#development-setup)
 - [Development Workflow](#development-workflow)
@@ -12,10 +11,6 @@ Thank you for your interest in contributing to ABSC! This document provides guid
 - [Code Style](#code-style)
 - [Submitting Changes](#submitting-changes)
 - [Adding New Service Collectors](#adding-new-service-collectors)
-
-## Code of Conduct
-
-This project adheres to a code of conduct. By participating, you are expected to uphold this code. Please report unacceptable behavior to the project maintainers.
 
 ## Getting Started
 
@@ -245,7 +240,7 @@ func (c *exampleCollector) runsFromCloudTrailEvent(event *cloudtrailtypes.Event,
 .
 ├── cmd/absc/              # Main application entry point
 ├── internal/
-│   ├── aws/             # AWS client and resource collectors
+│   ├── aws/             # AWS resource collectors
 │   │   └── resources/   # Service-specific collectors
 │   ├── exporter/        # Output formatters (JSON, HTML, CSV)
 │   └── helpers/         # Helper functions
@@ -262,6 +257,8 @@ ABSC uses [GoReleaser](https://goreleaser.com/) with GitHub Actions for automate
 #### Creating a New Release
 
 Run `bash scripts/go/release.sh` on an up-to-date `main` (`--dry-run` to preview, or pass `vX.Y.Z`). It raises the patch version written in the documents and Go sources, pushes the commit and starts the release workflow. The manual steps below do the same.
+
+The script needs `git`, an authenticated `gh`, a clean working tree, a local `main` that matches `origin/main`, and an existing `vX.Y.Z` tag. It releases only `vX.Y.Z` versions; use the manual steps for a prerelease. If the commit was pushed but the workflow did not start, run the script again with the same arguments.
 
 1. **Prepare the release**
    - Ensure all changes are merged to `main` branch
