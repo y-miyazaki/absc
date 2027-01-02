@@ -224,7 +224,7 @@ For `rate()` and `at()` expressions, `expected_in_window` is always `true` becau
 
 For event-based rules (no schedule expression), `expected_in_window` is always `true` because event triggers are non-deterministic and may fire at any time.
 
-If the cron expression cannot be parsed (wrong field count, unknown syntax), `expected_in_window` defaults to `true` to avoid silently suppressing slot issues for malformed expressions.
+If a `cron()` expression does not have six fields, `expected_in_window` defaults to `true` to avoid silently suppressing slot issues for malformed expressions. A six-field expression with an unsupported value such as `L`, `W`, or `#` matches no date, so `expected_in_window` is `false`.
 
 ## Next Invocation Computation
 

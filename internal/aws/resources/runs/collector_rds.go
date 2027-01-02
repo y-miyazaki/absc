@@ -25,9 +25,9 @@ func newRDSCollector(ctSvc *cloudtrail.Client, caches *runCollectorCaches) *rdsC
 func (c *rdsCollector) Collect(ctx context.Context, schedule *resourcescore.Schedule, targetARN, runJobName string, hints TargetHints, opts resourcescore.CollectOptions) ([]resourcescore.Run, error) {
 	_ = targetARN
 	_ = runJobName
-	cacheKey := strings.Join(append([]string{schedule.TargetAction}, hints.RDSResourceIDs...), cacheKeySeparator)
+	cacheKey := strings.Join(hints.RDSResourceIDs, cacheKeySeparator)
 	description := fmt.Sprintf("RDS action=%s resources=%d", schedule.TargetAction, len(hints.RDSResourceIDs))
-	runs, err := getCachedRunsForCollector(c.caches, c, cacheKey, description, func() ([]resourcescore.Run, error) {
+	runs, err := getCachedRunsForCollector(c.caches, c, schedule.TargetAction, cacheKey, description, func() ([]resourcescore.Run, error) {
 		return c.collectRuns(ctx, schedule.TargetAction, hints.RDSResourceIDs, opts.Since, opts.Until, opts.MaxResults)
 	})
 	if err != nil {

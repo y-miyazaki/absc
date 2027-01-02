@@ -1471,6 +1471,21 @@
                 return { startIdx, endIdx };
             }
 
+            // Non-terminal states of AWS Batch, Glue, ECS, and Step Functions runs.
+            const IN_PROGRESS_STATUSES = [
+                "SUBMITTED",
+                "PENDING",
+                "RUNNABLE",
+                "STARTING",
+                "RUNNING",
+                "WAITING",
+                "STOPPING",
+                "PROVISIONING",
+                "ACTIVATING",
+                "DEACTIVATING",
+                "DEPROVISIONING",
+            ];
+
             function runSeverity(status) {
                 const s = String(status || "").toUpperCase();
                 if (!s) return 2;
@@ -1485,15 +1500,16 @@
                     s === "START_REQUESTED" ||
                     s === "STOP_REQUESTED" ||
                     s === "REBOOT_REQUESTED" ||
+                    s === "CREATE_REQUESTED" ||
+                    s === "UPDATE_REQUESTED" ||
+                    s === "DELETE_REQUESTED" ||
                     s === "ACTION_REQUESTED"
                 )
                     return 1;
                 if (
                     s === "STARTED" ||
                     s === "RUN_TASK" ||
-                    s === "RUNNING" ||
-                    s === "PENDING" ||
-                    s === "PROVISIONING"
+                    IN_PROGRESS_STATUSES.includes(s)
                 )
                     return 1;
                 return 2;
@@ -1505,12 +1521,14 @@
                     s === "START_REQUESTED" ||
                     s === "STOP_REQUESTED" ||
                     s === "REBOOT_REQUESTED" ||
+                    s === "CREATE_REQUESTED" ||
+                    s === "UPDATE_REQUESTED" ||
+                    s === "DELETE_REQUESTED" ||
                     s === "ACTION_REQUESTED"
                 )
                     return s;
                 if (s === "STARTED" || s === "RUN_TASK") return "STARTED";
-                if (s === "RUNNING" || s === "PENDING" || s === "PROVISIONING")
-                    return "IN_PROGRESS";
+                if (IN_PROGRESS_STATUSES.includes(s)) return "IN_PROGRESS";
                 return runSeverity(status) === 1 ? "COMPLETED" : "FAILED";
             }
 

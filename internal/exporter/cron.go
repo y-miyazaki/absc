@@ -505,8 +505,24 @@ func isObservableTargetKind(targetKind string, observableKinds map[string]struct
 	return ok
 }
 
+// scheduleExpectedInWindow reports whether the expression can fire in the window.
+// Only a parsable cron expression can rule the window out; rate(), at(), and malformed
+// expressions are treated as expected so slot issues are not silently suppressed.
 func scheduleExpectedInWindow(expression, expressionTimezone string, windowStart, windowEnd time.Time) bool {
+	if _, ok := cronExpressionFields(expression); !ok {
+		return true
+	}
 	return hasActiveSlot(scheduleSlotsInWindow(expression, expressionTimezone, nil, windowStart, windowEnd, windowStart.Location()))
+}
+
+// cronExpressionFields returns the fields of a well-formed cron() expression.
+func cronExpressionFields(expression string) ([]string, bool) {
+	expr := strings.TrimSpace(expression)
+	if !strings.HasPrefix(expr, "cron(") || !strings.HasSuffix(expr, ")") {
+		return nil, false
+	}
+	fields := strings.Fields(strings.TrimSuffix(strings.TrimPrefix(expr, "cron("), ")"))
+	return fields, len(fields) == awsCronFieldCount
 }
 
 func matchAWSCronExpression(fields []string, t time.Time) bool {
@@ -514,14 +530,8 @@ func matchAWSCronExpression(fields []string, t time.Time) bool {
 }
 
 func scheduleSlotsInWindow(expression, expressionTimezone string, fallbackSlots []int, windowStart, windowEnd time.Time, displayLoc *time.Location) []int {
-	expr := strings.TrimSpace(expression)
-	if !strings.HasPrefix(expr, "cron(") || !strings.HasSuffix(expr, ")") {
-		return remapFallbackSlots(fallbackSlots, windowStart, scheduleSourceLocation(expressionTimezone), displayLoc)
-	}
-
-	inside := strings.TrimSuffix(strings.TrimPrefix(expr, "cron("), ")")
-	fields := strings.Fields(inside)
-	if len(fields) != awsCronFieldCount {
+	fields, ok := cronExpressionFields(expression)
+	if !ok {
 		return remapFallbackSlots(fallbackSlots, windowStart, scheduleSourceLocation(expressionTimezone), displayLoc)
 	}
 

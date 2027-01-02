@@ -125,7 +125,7 @@ func TestGetCachedRunsForCollector(t *testing.T) {
 	want := []resourcescore.Run{{RunID: "cached-run"}}
 	calls := 0
 
-	got, err := getCachedRunsForCollector(caches, collector, "target-a", "Glue job=sample", func() ([]resourcescore.Run, error) {
+	got, err := getCachedRunsForCollector(caches, collector, "glue:startJobRun", "target-a", "Glue job=sample", func() ([]resourcescore.Run, error) {
 		calls++
 		return want, nil
 	})
@@ -139,7 +139,7 @@ func TestGetCachedRunsForCollector(t *testing.T) {
 		t.Fatalf("RunID = %q, want %q", got, wantID)
 	}
 
-	again, err := getCachedRunsForCollector(caches, collector, "target-a", "Glue job=sample", func() ([]resourcescore.Run, error) {
+	again, err := getCachedRunsForCollector(caches, collector, "glue:startJobRun", "target-a", "Glue job=sample", func() ([]resourcescore.Run, error) {
 		calls++
 		return nil, errTestShouldNotRun
 	})
@@ -171,5 +171,35 @@ func TestEnsureServiceRunCaches(t *testing.T) {
 	}
 	if _, ok := otherRuns["k"]; ok {
 		t.Fatal("different service reused the same run cache map")
+	}
+}
+
+func TestGetCachedRunsForCollector_SeparatesTargetActions(t *testing.T) {
+	t.Parallel()
+
+	caches := newRunCollectorCaches()
+	collector := &glueCollector{}
+	tests := []struct {
+		action string
+		runID  string
+		want   string
+	}{
+		{action: "glue:startJobRun", runID: "started", want: "started"},
+		{action: "glue:updateJob", runID: "updated", want: "updated"},
+		{action: "", runID: "direct", want: "direct"},
+		{action: "glue:startJobRun", runID: "unused", want: "started"},
+	}
+
+	for i := range tests {
+		tt := tests[i]
+		got, err := getCachedRunsForCollector(caches, collector, tt.action, "target-a", "Glue job=sample", func() ([]resourcescore.Run, error) {
+			return []resourcescore.Run{{RunID: tt.runID}}, nil
+		})
+		if err != nil {
+			t.Fatalf("getCachedRunsForCollector(%q) error = %v", tt.action, err)
+		}
+		if len(got) != 1 || got[0].RunID != tt.want {
+			t.Fatalf("getCachedRunsForCollector(%q) = %v, want run %q", tt.action, got, tt.want)
+		}
 	}
 }

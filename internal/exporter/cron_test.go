@@ -913,3 +913,40 @@ func TestWriteSlotRunIssuesCSV_EscapesFormula(t *testing.T) {
 		t.Fatalf("csv = %q, want suffix %q", b, want)
 	}
 }
+
+func TestScheduleExpectedInWindow(t *testing.T) {
+	t.Parallel()
+
+	start := time.Date(2026, 3, 21, 0, 0, 0, 0, time.UTC) // Saturday
+	tests := []struct {
+		name       string
+		expression string
+		want       bool
+	}{
+		{name: "rate", expression: "rate(5 minutes)", want: true},
+		{name: "at", expression: "at(2026-03-21T01:00:00)", want: true},
+		{name: "cron wrong field count", expression: "cron(0 1 * *)", want: true},
+		{name: "cron firing in window", expression: "cron(0 1 * * ? *)", want: true},
+		{name: "cron not firing in window", expression: "cron(0 1 ? * MON-FRI *)", want: false},
+	}
+
+	for i := range tests {
+		tt := tests[i]
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := scheduleExpectedInWindow(tt.expression, "UTC", start, start.Add(24*time.Hour)); got != tt.want {
+				t.Fatalf("scheduleExpectedInWindow(%q) = %v, want %v", tt.expression, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestHTMLTemplate_ListsNonFailureStatuses(t *testing.T) {
+	t.Parallel()
+
+	for _, status := range []string{"CREATE_REQUESTED", "UPDATE_REQUESTED", "DELETE_REQUESTED", "SUBMITTED", "RUNNABLE", "STARTING", "WAITING", "STOPPING", "ACTIVATING"} {
+		if !strings.Contains(htmlTemplate, `"`+status+`"`) {
+			t.Errorf("html template does not handle status %s", status)
+		}
+	}
+}

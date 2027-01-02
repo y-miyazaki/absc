@@ -36,7 +36,7 @@ func (c *stepFunctionsCollector) Collect(ctx context.Context, schedule *resource
 	_ = runJobName
 	_ = hints
 	description := fmt.Sprintf("Step Function state machine=%s", helpers.ResourceNameFromARN(targetARN))
-	runs, err := getCachedRunsForCollector(c.caches, c, targetARN, description, func() ([]resourcescore.Run, error) {
+	runs, err := getCachedRunsForCollector(c.caches, c, schedule.TargetAction, targetARN, description, func() ([]resourcescore.Run, error) {
 		return c.collectRuns(ctx, schedule.TargetAction, targetARN, opts.Since, opts.Until, opts.MaxResults)
 	})
 	if err != nil {
