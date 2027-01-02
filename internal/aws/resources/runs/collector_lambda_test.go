@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -167,14 +169,16 @@ func TestLambdaDurationSec(t *testing.T) {
 
 // newLogsServer serves FilterLogEvents for the given event timestamps (Unix milliseconds).
 // Both filter patterns match the same events, and the event ID is the timestamp.
-func newLogsServer(t *testing.T, timestamps []int64) *cloudwatchlogs.Client {
+func newLogsServer(t *testing.T, timestamps []int64, calls *atomic.Int32) *cloudwatchlogs.Client {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
 		var input struct {
-			StartTime int64  `json:"startTime"`
-			EndTime   int64  `json:"endTime"`
-			Limit     int    `json:"limit"`
-			NextToken string `json:"nextToken"`
+			StartFromHead *bool  `json:"startFromHead"`
+			StartTime     int64  `json:"startTime"`
+			EndTime       int64  `json:"endTime"`
+			Limit         int    `json:"limit"`
+			NextToken     string `json:"nextToken"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 			t.Errorf("decode request: %v", err)
@@ -184,6 +188,9 @@ func newLogsServer(t *testing.T, timestamps []int64) *cloudwatchlogs.Client {
 			if ts >= input.StartTime && ts <= input.EndTime {
 				matched = append(matched, map[string]any{"eventId": strconv.FormatInt(ts, 10), "timestamp": ts, "message": "REPORT RequestId: a Duration: 1.00 ms"})
 			}
+		}
+		if input.StartFromHead != nil && !*input.StartFromHead {
+			slices.Reverse(matched)
 		}
 		offset, _ := strconv.Atoi(input.NextToken)
 		end := min(offset+input.Limit, len(matched))
@@ -228,13 +235,18 @@ func TestLambdaCollector_CollectRunsKeepsNewestUniqueRuns(t *testing.T) {
 		tt := tests[i]
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			collector := &lambdaCollector{svc: newLogsServer(t, timestamps)}
+			var calls atomic.Int32
+			collector := &lambdaCollector{svc: newLogsServer(t, timestamps, &calls)}
 			got, err := collector.collectRuns(context.Background(), "", testMyFunction, since, until, tt.maxResults)
 			if err != nil {
 				t.Fatalf("collectRuns() error = %v", err)
 			}
 			if len(got) != tt.wantLen {
 				t.Fatalf("len(runs) = %d, want %d", len(got), tt.wantLen)
+			}
+			// One page per filter pattern, however many events the window holds.
+			if n := calls.Load(); n != 2 {
+				t.Fatalf("FilterLogEvents calls = %d, want 2", n)
 			}
 			for j := range got {
 				want := strconv.FormatInt(timestamps[len(timestamps)-1-j], 10)

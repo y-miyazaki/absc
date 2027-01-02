@@ -2,8 +2,16 @@
 package runs
 
 import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/aws/aws-sdk-go-v2/service/ecs"
 
 	ecstypes "github.com/aws/aws-sdk-go-v2/service/ecs/types"
 
@@ -220,5 +228,35 @@ func TestECSCollector_TaskStatus(t *testing.T) {
 				t.Fatalf("taskStatus() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestECSCollector_CollectRunsFromAPIListsTaskThatFailedToStart(t *testing.T) {
+	t.Parallel()
+
+	since := time.Date(testYear, testMonth, testDay, 0, 0, 0, 0, time.UTC)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := `{"taskArns":["arn:aws:ecs:ap-northeast-1:123456789012:task/c/t1"]}`
+		if strings.HasSuffix(r.Header.Get("X-Amz-Target"), ".DescribeTasks") {
+			body = fmt.Sprintf(`{"tasks":[{"taskArn":"arn:aws:ecs:ap-northeast-1:123456789012:task/c/t1","lastStatus":"STOPPED","stopCode":"TaskFailedToStart","createdAt":%d}]}`, since.Add(time.Hour).Unix())
+		}
+		if _, err := io.WriteString(w, body); err != nil {
+			t.Errorf("write response: %v", err)
+		}
+	}))
+	t.Cleanup(server.Close)
+	collector := &ecsCollector{ecsSvc: ecs.New(ecs.Options{
+		BaseEndpoint: aws.String(server.URL),
+		Region:       "ap-northeast-1",
+		Credentials:  aws.AnonymousCredentials{},
+	})}
+
+	got, err := collector.collectRunsFromAPI(context.Background(), "c", "", "", since, since.Add(24*time.Hour), 10)
+	if err != nil {
+		t.Fatalf("collectRunsFromAPI() error = %v", err)
+	}
+	// The same ARN is listed for both desired statuses.
+	if len(got) == 0 || got[0].Status != "FAILED" || got[0].StartAt != "2026-03-18T01:00:00Z" {
+		t.Fatalf("collectRunsFromAPI() = %+v", got)
 	}
 }

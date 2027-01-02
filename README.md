@@ -229,7 +229,7 @@ Event-triggered rules and `at()` schedules have no scheduled slots, so their run
 ECS note:
 
 - ECS stopped task history from ECS APIs is short-lived (approximately 1 hour).
-- A stopped task is shown as failed when it did not start, ran out of memory, or a container exited with an error code.
+- A stopped task is shown as failed when it did not start, ran out of memory, or a container exited with an error code. This applies only to tasks the ECS API still returns, and it does not check which containers are essential, so a failing sidecar also marks the task as failed and an essential container killed next to a successful sidecar does not.
 - ABSC backfills older ECS schedule windows by reading CloudTrail management events (`RunTask`) and merges them with ECS API results.
 - The backfill runs only when the window ended more than 1 hour ago. With `--days-ago 0`, ECS tasks that stopped more than about 1 hour ago can therefore be missing.
 
