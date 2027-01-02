@@ -944,7 +944,7 @@ func TestScheduleExpectedInWindow(t *testing.T) {
 func TestHTMLTemplate_ListsNonFailureStatuses(t *testing.T) {
 	t.Parallel()
 
-	for _, status := range []string{"CREATE_REQUESTED", "UPDATE_REQUESTED", "DELETE_REQUESTED", "SUBMITTED", "RUNNABLE", "STARTING", "WAITING", "STOPPING", "ACTIVATING"} {
+	for _, status := range []string{"CREATE_REQUESTED", "UPDATE_REQUESTED", "DELETE_REQUESTED", "SUBMITTED", "RUNNABLE", "STARTING", "WAITING", "STOPPING", "ACTIVATING", "PENDING_REDRIVE"} {
 		if !strings.Contains(htmlTemplate, `"`+status+`"`) {
 			t.Errorf("html template does not handle status %s", status)
 		}

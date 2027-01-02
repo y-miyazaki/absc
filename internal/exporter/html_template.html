@@ -2236,8 +2236,12 @@
                                           .join("") +
                                       "</table>"
                                     : '<div style="margin-top:6px;color:#aaa;font-size:11px">no runs in this slot</div>';
+                            // rate() slots do not follow the real start time (no slot issues).
+                            const isRate = String(s.schedule_expression || "")
+                                .trim()
+                                .startsWith("rate(");
                             const missingSlotWarning =
-                                scheduled && slotRuns.length === 0
+                                !isRate && scheduled && slotRuns.length === 0
                                     ? '<div style="margin-top:6px;padding:6px;border-radius:6px;background:#3a2a0a;color:#ffd28a;font-size:11px">' +
                                       (s.run_in_slot_category ===
                                       "not_observable_target"
