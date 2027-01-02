@@ -913,3 +913,28 @@ func TestWriteSlotRunIssuesCSV_EscapesFormula(t *testing.T) {
 		t.Fatalf("csv = %q, want suffix %q", b, want)
 	}
 }
+
+func TestWriteSlotRunIssuesCSV_FlushError(t *testing.T) {
+	t.Parallel()
+
+	const fullDevice = "/dev/full"
+	if _, err := os.Stat(fullDevice); err != nil {
+		t.Skip("/dev/full is not available")
+	}
+
+	if err := WriteSlotRunIssuesCSV(fullDevice, &Output{}); err == nil {
+		t.Fatal("WriteSlotRunIssuesCSV() error = nil, want flush error")
+	}
+}
+
+func TestWriteHTML_WritesIconAssets(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	if err := WriteHTML(filepath.Join(dir, "index.html"), &Output{}); err != nil {
+		t.Fatalf("WriteHTML() error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "assets", "icons", "lambda.svg")); err != nil {
+		t.Fatalf("icon asset not written: %v", err)
+	}
+}
