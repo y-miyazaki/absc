@@ -289,6 +289,10 @@ func TestBuildOutput_RemapSlotsFromScheduleTimezoneToUTC(t *testing.T) {
 	if got, want := gotSlots[9*6], 0; got != want {
 		t.Fatalf("slots[54] = %d, want %d", got, want)
 	}
+	// The collector slot template (09:00 JST) is remapped into display_slots.
+	if got, want := out.Schedules[0].DisplaySlots[0], 1; got != want {
+		t.Fatalf("display_slots[0] = %d, want %d", got, want)
+	}
 }
 
 func TestBuildOutput_SlotRunIssues_NoRunInWindow(t *testing.T) {
@@ -972,5 +976,30 @@ func TestBuildOutput_RateScheduleHasNoSlotIssues(t *testing.T) {
 	}
 	if len(got.SlotRunIssues) != 0 {
 		t.Fatalf("slot_run_issues = %v, want none", got.SlotRunIssues)
+	}
+}
+
+func TestWriteSlotRunIssuesCSV_FlushError(t *testing.T) {
+	t.Parallel()
+
+	const fullDevice = "/dev/full"
+	if _, err := os.Stat(fullDevice); err != nil {
+		t.Skip("/dev/full is not available")
+	}
+
+	if err := WriteSlotRunIssuesCSV(fullDevice, &Output{}); err == nil {
+		t.Fatal("WriteSlotRunIssuesCSV() error = nil, want flush error")
+	}
+}
+
+func TestWriteHTML_WritesIconAssets(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	if err := WriteHTML(filepath.Join(dir, "index.html"), &Output{}); err != nil {
+		t.Fatalf("WriteHTML() error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "assets", "icons", "lambda.svg")); err != nil {
+		t.Fatalf("icon asset not written: %v", err)
 	}
 }

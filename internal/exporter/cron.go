@@ -211,7 +211,7 @@ func BuildOutput(accountID string, now, since time.Time, loc *time.Location, sch
 // BuildOutputWithOptions renders the output document with optional view-model adjustments.
 func BuildOutputWithOptions(accountID string, now, since time.Time, loc *time.Location, schedules []resources.Schedule, errs []resources.ErrorRecord, options BuildOutputOptions) Output {
 	// Anchor the window to the local calendar day of `since` (lookback start).
-	// With the default 24h lookback, this shows the previous day's full timeline.
+	// With the default --days-ago 1, this shows the previous day's full timeline.
 	sinceInLoc := since.In(loc)
 	dayStart := time.Date(sinceInLoc.Year(), sinceInLoc.Month(), sinceInLoc.Day(), 0, 0, 0, 0, loc)
 	windowEnd := dayStart.Add(hoursPerDay * time.Hour)
@@ -447,7 +447,6 @@ func WriteSlotRunIssuesCSV(path string, out *Output) (retErr error) {
 	}()
 
 	w := csv.NewWriter(f)
-	defer w.Flush()
 
 	header := []string{"schedule_id", "schedule_name", "region", "target_service", "slot_index", "slot_label", "reason", "runs_capped"}
 	if writeErr := w.Write(header); writeErr != nil {
@@ -474,6 +473,7 @@ func WriteSlotRunIssuesCSV(path string, out *Output) (retErr error) {
 		}
 	}
 
+	w.Flush()
 	if flushErr := w.Error(); flushErr != nil {
 		return fmt.Errorf("flush csv writer: %w", flushErr)
 	}
@@ -598,9 +598,7 @@ func buildHourLabels(dayStart time.Time) []string {
 func buildSlotLabels(dayStart time.Time) []string {
 	labels := make([]string, 0, slotsPerTimelineDay)
 	for i := range slotsPerTimelineDay {
-		start := dayStart.Add(time.Duration(i*slotMinutes) * time.Minute)
-		end := start.Add(time.Duration(slotMinutes) * time.Minute)
-		labels = append(labels, start.Format(slotLabelTimeLayout)+" - "+end.Format(slotLabelTimeLayout))
+		labels = append(labels, buildSlotLabel(dayStart, i))
 	}
 	return labels
 }
@@ -752,7 +750,8 @@ func writeIconAssets(baseDir string) error {
 		if entry.IsDir() {
 			continue
 		}
-		embeddedPath := filepath.Join("assets", "icons", entry.Name())
+		// embed.FS paths always use "/", so filepath.Join would break on Windows.
+		embeddedPath := "assets/icons/" + entry.Name()
 		b, readErr := iconAssets.ReadFile(embeddedPath)
 		if readErr != nil {
 			return fmt.Errorf("read embedded icon %s: %w", entry.Name(), readErr)

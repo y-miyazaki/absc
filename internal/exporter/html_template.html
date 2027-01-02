@@ -1421,15 +1421,6 @@
                 return (DATA.window.slot_labels || [])[slotIndex] || "-";
             }
 
-            function slotFor(ts) {
-                if (!ts) return null;
-                const m = ts.match(/T(\d{2}):(\d{2})/);
-                if (!m) return null;
-                const hour = Number(m[1]);
-                const minute = Number(m[2]);
-                return hour * 6 + Math.floor(minute / 10);
-            }
-
             function runSlotRange(run) {
                 if (!Number.isFinite(WINDOW_START_MS)) return null;
                 const windowStart = new Date(WINDOW_START_MS);
