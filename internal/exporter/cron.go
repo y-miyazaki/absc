@@ -447,7 +447,6 @@ func WriteSlotRunIssuesCSV(path string, out *Output) (retErr error) {
 	}()
 
 	w := csv.NewWriter(f)
-	defer w.Flush()
 
 	header := []string{"schedule_id", "schedule_name", "region", "target_service", "slot_index", "slot_label", "reason", "runs_capped"}
 	if writeErr := w.Write(header); writeErr != nil {
@@ -474,6 +473,7 @@ func WriteSlotRunIssuesCSV(path string, out *Output) (retErr error) {
 		}
 	}
 
+	w.Flush()
 	if flushErr := w.Error(); flushErr != nil {
 		return fmt.Errorf("flush csv writer: %w", flushErr)
 	}
@@ -750,7 +750,8 @@ func writeIconAssets(baseDir string) error {
 		if entry.IsDir() {
 			continue
 		}
-		embeddedPath := filepath.Join("assets", "icons", entry.Name())
+		// embed.FS paths always use "/", so filepath.Join would break on Windows.
+		embeddedPath := "assets/icons/" + entry.Name()
 		b, readErr := iconAssets.ReadFile(embeddedPath)
 		if readErr != nil {
 			return fmt.Errorf("read embedded icon %s: %w", entry.Name(), readErr)
