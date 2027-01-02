@@ -48,6 +48,7 @@ The exporter must emit display-ready values into the JSON output.
 
 Representative fields are listed below.
 
+- `window.label`
 - `window.hour_labels`
 - `window.slot_labels`
 - `schedules[].schedule_expression_timezone_label`

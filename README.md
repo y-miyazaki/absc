@@ -270,8 +270,11 @@ output/
 `index.html` is a timeline viewer backed by the same JSON payload. It provides:
 
 - Account metadata shown as `accountName(accountID)` when available
-- Schedule name search, and filters for service, region, trigger type, and run status (failed/completed), with a button to clear them when nothing matches
-- Option to hide disabled schedules, and settings for column visibility and width (the description and target columns are hidden by default, so that the timeline fits on the screen)
+- Search by schedule name, description, region, trigger, and target. Several words narrow the result, and every word must match
+- Filters for service, region, trigger type, run status (failed/completed), and disabled schedules, with a button to clear them when nothing matches
+- Number of schedules with failed runs. Selecting it shows only those schedules
+- Detail panel with the settings and all collected runs of a schedule. Select `›` or a slot in the row to open it
+- Settings for column visibility and width (the description and target columns are hidden by default, so that the timeline fits on the screen)
 - Slot/run issue diagnostics with links to `slot_run_issues.csv` and `errors.html`
 - Trigger type column showing the schedule expression, or the event pattern `source` values (rule name when there is none)
 - Sorting with the schedule, region, description, trigger, or target column header, by mouse or keyboard
@@ -281,7 +284,7 @@ output/
 - 10-minute slots across a 24-hour window
 - Scheduled slot markers and actual run overlays
 - Disabled schedule highlighting
-- Success/failed run coloring in overlays and tooltip statuses
+- Success/failed run coloring in overlays and tooltip statuses. Failed runs also have stripes, so that they do not depend on color
 - Maximum-result cap indicator when runs are truncated
 - Tooltip timezone metadata for each schedule:
   - `expression timezone` (for example, `Asia/Tokyo (UTC+09:00)`)

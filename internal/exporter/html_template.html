@@ -17,7 +17,8 @@
                 --accent: #006d77;
                 --grid: #dde3e7;
                 --run-success: #16a34a;
-                --run-fail: #f85149;
+                --run-fail: #d92d20;
+                --run-fail-stripe: #ffd5d1;
                 --scheduled: #2563eb;
                 --schedule-col-width: 300px;
                 --region-col-width: 130px;
@@ -29,38 +30,81 @@
                 margin: 0;
                 font-family: "Noto Sans", "Segoe UI", sans-serif;
                 color: var(--text);
-                background: radial-gradient(
-                    circle at 10% 0%,
-                    #e4f4f3,
-                    var(--bg) 35%
-                );
+                background: var(--bg);
                 display: flex;
                 flex-direction: column;
                 height: 100vh;
                 overflow: hidden;
             }
             header {
-                padding: 16px 20px;
+                padding: 10px 14px;
                 border-bottom: 1px solid #d5dde3;
-                background: #ffffffcc;
-                backdrop-filter: blur(6px);
+                background: var(--panel);
                 flex-shrink: 0;
             }
             .header-main {
                 display: flex;
-                align-items: center;
-                justify-content: flex-start;
-                gap: 12px;
+                flex-wrap: wrap;
+                align-items: baseline;
+                gap: 2px 16px;
+            }
+            .header-main h1 {
+                margin: 0;
+                font-size: 18px;
             }
             .header-actions {
                 margin-top: 8px;
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
                 gap: 8px;
+                font-size: 13px;
+            }
+            .header-actions label {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+            }
+            .header-actions select {
+                color: var(--text);
+                font: inherit;
+            }
+            /* A filter in use stands out, so that a short list is not taken for all schedules. */
+            .header-actions select.active {
+                border-color: var(--accent);
+                background: #e3f2f3;
+                font-weight: 600;
+            }
+            .summary-button,
+            .errors-link {
+                padding: 6px 10px;
+                border: 1px solid #e5b5b0;
+                border-radius: 8px;
+                background: #fff1f0;
+                color: #b42318;
+                font: inherit;
+                font-weight: 600;
+                text-decoration: none;
+                cursor: pointer;
+            }
+            .summary-button[aria-pressed="true"] {
+                background: #b42318;
+                color: #fff;
+            }
+            .result-count {
+                margin-left: auto;
+                color: var(--sub);
+                font-variant-numeric: tabular-nums;
+            }
+            button:focus-visible,
+            a:focus-visible,
+            select:focus-visible,
+            input:focus-visible {
+                outline: 2px solid var(--accent);
+                outline-offset: 1px;
             }
             .search-wrapper {
-                flex: 0 0 200px;
-                width: 200px;
+                flex: 0 1 240px;
                 min-width: 0;
                 position: relative;
             }
@@ -159,8 +203,6 @@
                 margin: 0 0 8px;
                 font-size: 12px;
                 color: #4b5965;
-                text-transform: uppercase;
-                letter-spacing: 0.04em;
             }
             .controls {
                 display: grid;
@@ -186,17 +228,11 @@
                 align-items: center;
                 gap: 8px;
                 flex-wrap: wrap;
+                font-size: 12px;
             }
             .control-value input[type="range"] {
                 width: 170px;
                 vertical-align: middle;
-            }
-            .control-value select {
-                width: 100%;
-                max-width: 320px;
-            }
-            .control-row.checkbox-row .control-value {
-                gap: 6px;
             }
             select {
                 padding: 6px 10px;
@@ -205,7 +241,7 @@
                 background: var(--panel);
             }
             main {
-                padding: 14px;
+                padding: 8px 14px;
                 flex: 1;
                 min-height: 0;
                 display: flex;
@@ -214,8 +250,9 @@
             }
             .legend {
                 display: flex;
-                gap: 12px;
-                margin: 10px 0 0;
+                flex-wrap: wrap;
+                gap: 2px 16px;
+                margin: 0 0 6px;
                 font-size: 12px;
                 color: var(--sub);
                 flex-shrink: 0;
@@ -273,24 +310,33 @@
                     "Liberation Mono", "Courier New", monospace;
                 font-size: 11px;
             }
-            .dot {
-                width: 11px;
-                height: 11px;
-                border-radius: 50%;
+            .mark {
                 display: inline-block;
+                width: 12px;
+                height: 12px;
                 margin-right: 5px;
+                vertical-align: -2px;
             }
-            .dot.sch {
+            .mark.sch,
+            .mark.sch-outday {
+                width: 6px;
+                border-radius: 3px;
                 background: var(--scheduled);
             }
-            .dot.sch-outday {
+            .mark.sch-outday {
                 background: #94a3b8;
             }
-            .dot.run-ok {
+            .mark.run-ok {
                 background: var(--run-success);
             }
-            .dot.run-fail {
-                background: var(--run-fail);
+            /* Failed runs carry stripes as well as red, so that they do not depend on color. */
+            .mark.run-fail,
+            .cell.run-fail::before {
+                background: repeating-linear-gradient(
+                    45deg,
+                    var(--run-fail) 0 3px,
+                    var(--run-fail-stripe) 3px 5px
+                );
             }
             .timeline {
                 position: relative;
@@ -461,8 +507,11 @@
                 z-index: 30;
             }
             .cell {
-                border-right: 1px solid var(--grid);
+                border-right: 1px solid #edf1f4;
                 position: relative;
+            }
+            .cell.hour-start {
+                box-shadow: inset 1px 0 #aeb9c2;
             }
             .cell.sch::after {
                 content: "";
@@ -492,7 +541,6 @@
                 content: "";
                 position: absolute;
                 inset: 1px 0;
-                background: var(--run-fail);
                 opacity: 0.95;
                 z-index: 2;
             }
@@ -503,6 +551,19 @@
             .row.disabled .cell {
                 background: #e9eef2;
                 opacity: 0.65;
+            }
+            .schedule-col {
+                display: flex;
+                align-items: center;
+            }
+            .schedule-col > * {
+                flex-shrink: 0;
+            }
+            /* Only the name shrinks, so that the failure mark stays visible. */
+            .schedule-col > .schedule-link {
+                flex-shrink: 1;
+                overflow: hidden;
+                text-overflow: ellipsis;
             }
             .schedule-link {
                 margin-left: 3px;
@@ -536,15 +597,15 @@
                 display: inline-block;
                 margin-left: 6px;
                 padding: 1px 6px;
-                font-size: 10px;
+                font-size: 11px;
                 border-radius: 999px;
                 background: #eef2f5;
-                color: #60717f;
+                color: #4f5d69;
                 vertical-align: middle;
             }
             .badge.warn {
                 background: #fff4e5;
-                color: #9a5d1d;
+                color: #8a4f12;
             }
             .status-alert {
                 display: inline-flex;
@@ -554,17 +615,125 @@
                 height: 16px;
                 margin-left: 6px;
                 border-radius: 50%;
-                background: #f85149;
+                background: #b42318;
                 color: #fff;
                 font-size: 11px;
                 font-weight: 700;
                 line-height: 1;
                 vertical-align: middle;
             }
+            /* The label is wider than its slot, so it must stay above the next cell. */
+            .row.head .hour-start {
+                z-index: 31;
+            }
             .hour {
-                font-size: 10px;
+                padding-left: 3px;
+                font-size: 11px;
                 color: var(--sub);
-                text-align: center;
+                white-space: nowrap;
+            }
+            .detail-button {
+                width: 18px;
+                height: 18px;
+                margin-right: 4px;
+                padding: 0;
+                border: 1px solid #c9d2d9;
+                border-radius: 4px;
+                background: var(--panel);
+                color: var(--sub);
+                font-size: 12px;
+                line-height: 1;
+                vertical-align: middle;
+                cursor: pointer;
+            }
+            .detail-button:hover {
+                border-color: var(--accent);
+                color: var(--accent);
+            }
+            .row:not(.head) .cell {
+                cursor: pointer;
+            }
+            .row.selected .left-col,
+            .row.selected .cell {
+                background: #d9eef0;
+            }
+            .content {
+                flex: 1;
+                min-height: 0;
+                display: flex;
+                gap: 8px;
+            }
+            .content .timeline {
+                min-width: 0;
+            }
+            .detail {
+                flex: 0 0 min(420px, 40vw);
+                box-sizing: border-box;
+                overflow: auto;
+                padding: 12px 14px;
+                border: 1px solid #d7e0e7;
+                border-radius: 12px;
+                background: var(--panel);
+                font-size: 13px;
+            }
+            .detail[hidden] {
+                display: none;
+            }
+            .detail-head {
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 8px;
+            }
+            .detail h2,
+            .detail h3 {
+                margin: 0;
+                font-size: 14px;
+                overflow-wrap: anywhere;
+            }
+            .detail h3 {
+                margin-top: 16px;
+                font-size: 13px;
+            }
+            .detail dl {
+                display: grid;
+                grid-template-columns: max-content minmax(0, 1fr);
+                gap: 4px 12px;
+                margin: 10px 0 0;
+            }
+            .detail dt {
+                color: var(--sub);
+            }
+            .detail dd {
+                margin: 0;
+                white-space: pre-line;
+                overflow-wrap: anywhere;
+            }
+            .detail table {
+                width: 100%;
+                margin-top: 6px;
+                border-collapse: collapse;
+                font-size: 12px;
+                font-variant-numeric: tabular-nums;
+            }
+            .detail th,
+            .detail td {
+                padding: 4px 6px 4px 0;
+                border-bottom: 1px solid var(--grid);
+                text-align: left;
+                vertical-align: top;
+            }
+            .run-status-fail {
+                color: #b42318;
+                font-weight: 600;
+            }
+            @media (max-width: 900px) {
+                .detail {
+                    position: fixed;
+                    inset: 0;
+                    z-index: 50;
+                    border-radius: 0;
+                }
             }
             .tooltip {
                 position: fixed;
@@ -599,9 +768,9 @@
     <body>
         <header>
             <div class="header-main">
-                <h2 style="margin: 0; white-space: nowrap">@@INDEX_TITLE@@</h2>
+                <h1>@@INDEX_TITLE@@</h1>
+                <div class="meta" id="meta"></div>
             </div>
-            <div class="meta" id="meta"></div>
             <div class="header-actions">
                 <div class="search-wrapper">
                     <svg
@@ -626,6 +795,30 @@
                         autocomplete="off"
                     />
                 </div>
+                <button
+                    id="failedSummary"
+                    class="summary-button"
+                    type="button"
+                    hidden
+                ></button>
+                <a
+                    id="errorsLink"
+                    class="errors-link"
+                    href="errors.html"
+                    hidden
+                ></a>
+                <select id="serviceFilter" aria-label="Service"></select>
+                <select id="regionFilter" aria-label="Region"></select>
+                <select id="triggerFilter" aria-label="Trigger"></select>
+                <select id="runStatusFilter" aria-label="Run status">
+                    <option value="">All run statuses</option>
+                    <option value="failed">Failed</option>
+                    <option value="completed">Completed</option>
+                </select>
+                <label
+                    ><input id="hideDisabled" type="checkbox" /> Hide
+                    disabled</label
+                >
                 <button
                     id="openSettings"
                     class="settings-open"
@@ -667,68 +860,7 @@
                     </div>
                     <div class="settings-sections">
                         <section class="settings-group">
-                            <h4>Filter</h4>
-                            <div class="controls">
-                                <div class="control-row">
-                                    <div class="control-label">Service</div>
-                                    <div class="control-value">
-                                        <select
-                                            id="serviceFilter"
-                                            aria-label="Service"
-                                        ></select>
-                                    </div>
-                                </div>
-                                <div class="control-row">
-                                    <div class="control-label">Region</div>
-                                    <div class="control-value">
-                                        <select
-                                            id="regionFilter"
-                                            aria-label="Region"
-                                        ></select>
-                                    </div>
-                                </div>
-                                <div class="control-row">
-                                    <div class="control-label">Trigger</div>
-                                    <div class="control-value">
-                                        <select
-                                            id="triggerFilter"
-                                            aria-label="Trigger"
-                                        ></select>
-                                    </div>
-                                </div>
-                                <div class="control-row">
-                                    <div class="control-label">Run Status</div>
-                                    <div class="control-value">
-                                        <select
-                                            id="runStatusFilter"
-                                            aria-label="Run Status"
-                                        >
-                                            <option value="">all</option>
-                                            <option value="failed">
-                                                failed
-                                            </option>
-                                            <option value="completed">
-                                                completed
-                                            </option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <div class="control-row checkbox-row">
-                                    <div class="control-label">
-                                        Hide Disabled
-                                    </div>
-                                    <label class="control-value"
-                                        ><input
-                                            id="hideDisabled"
-                                            type="checkbox"
-                                        />
-                                        Hide disabled schedules</label
-                                    >
-                                </div>
-                            </div>
-                        </section>
-                        <section class="settings-group">
-                            <h4>Display</h4>
+                            <h4>Columns</h4>
                             <div class="controls">
                                 <div class="control-row">
                                     <div class="control-label">Schedule</div>
@@ -855,53 +987,38 @@
         </header>
         <main>
             <div class="legend">
-                <span><span class="dot sch"></span>Scheduled slot</span>
+                <span><span class="mark sch"></span>Scheduled</span>
                 <span
-                    ><span class="dot sch-outday"></span>Scheduled slot (not
-                    expected on displayed day)</span
+                    ><span class="mark sch-outday"></span>Scheduled, but not on
+                    this day</span
+                >
+                <span><span class="mark run-ok"></span>Run succeeded</span>
+                <span><span class="mark run-fail"></span>Run failed</span>
+                <span
+                    ><span class="badge warn">max</span> Only the latest runs
+                    were collected</span
                 >
                 <span
-                    ><span class="dot run-ok"></span>Actual run success
-                    (#16a34a)</span
-                >
-                <span
-                    ><span class="dot run-fail"></span>Actual run failed
-                    (#f85149)</span
-                >
-                <span
-                    ><span class="badge">disabled</span>Schedule disabled</span
-                >
-                <span
-                    ><span class="badge warn">max</span>Runs list capped by
-                    max-results</span
-                >
+                    id="resultCount"
+                    class="result-count"
+                    role="status"
+                ></span>
             </div>
-            <div class="timeline" id="timeline"></div>
+            <div class="content">
+                <div class="timeline" id="timeline"></div>
+                <aside
+                    id="detail"
+                    class="detail"
+                    aria-labelledby="detailTitle"
+                    tabindex="-1"
+                    hidden
+                ></aside>
+            </div>
             <div
                 id="diagnostics"
                 class="diagnostics"
                 style="display: none"
             ></div>
-            <div
-                style="
-                    margin-top: 0;
-                    font-size: 12px;
-                    color: #5f6b76;
-                    display: flex;
-                    justify-content: flex-end;
-                "
-            >
-                <a
-                    id="errorsLink"
-                    href="errors.html"
-                    style="
-                        display: none;
-                        color: #b42318;
-                        text-decoration: underline;
-                    "
-                    >Errors</a
-                >
-            </div>
         </main>
         <div id="tooltip" class="tooltip"></div>
         <script id="payload" type="application/json">
@@ -924,12 +1041,10 @@
             document.getElementById("meta").textContent =
                 "Account: " +
                 accountLabel +
-                " | TZ: " +
-                DATA.timezone +
-                " | Window: " +
-                DATA.window.start +
-                " - " +
-                DATA.window.end;
+                " | Day: " +
+                (DATA.window.label || DATA.window.start) +
+                " | Time zone: " +
+                DATA.timezone;
 
             function unique(arr) {
                 return [...new Set(arr)];
@@ -1079,18 +1194,18 @@
                         .filter((v) => v !== ""),
                 );
                 service.innerHTML =
-                    '<option value="">all</option>' +
+                    '<option value="">All services</option>' +
                     services
                         .map((v) => "<option>" + escapeHTML(v) + "</option>")
                         .join("");
                 region.innerHTML =
-                    '<option value="">all</option>' +
+                    '<option value="">All regions</option>' +
                     regions
                         .map((v) => "<option>" + escapeHTML(v) + "</option>")
                         .join("");
                 if (trigger) {
                     trigger.innerHTML =
-                        '<option value="">all</option>' +
+                        '<option value="">All triggers</option>' +
                         triggers
                             .map(
                                 (v) => "<option>" + escapeHTML(v) + "</option>",
@@ -1368,14 +1483,195 @@
             }
 
             function setupErrorsLink() {
-                const link = document.getElementById("errorsLink");
                 const count = (DATA.errors || []).length;
-                if (count > 0) {
-                    link.style.display = "";
-                    link.textContent = "Errors (" + count + ")";
-                    return;
+                const link = document.getElementById("errorsLink");
+                link.hidden = count === 0;
+                link.textContent = "Collection errors: " + count;
+            }
+
+            function setupFailedSummary() {
+                const count = DATA.schedules.filter((s) =>
+                    hasMatchingRunStatus(s, "failed"),
+                ).length;
+                const button = document.getElementById("failedSummary");
+                button.hidden = count === 0;
+                button.textContent = "! Failed: " + count;
+                button.title = "Show only the schedules with failed runs";
+                button.onclick = () => {
+                    const filter = document.getElementById("runStatusFilter");
+                    filter.value = filter.value === "failed" ? "" : "failed";
+                    render();
+                };
+            }
+
+            function renderFilterState(shownCount) {
+                [
+                    "serviceFilter",
+                    "regionFilter",
+                    "triggerFilter",
+                    "runStatusFilter",
+                ].forEach((id) => {
+                    const select = document.getElementById(id);
+                    select.classList.toggle("active", select.value !== "");
+                });
+                document
+                    .getElementById("failedSummary")
+                    .setAttribute(
+                        "aria-pressed",
+                        document.getElementById("runStatusFilter").value ===
+                            "failed",
+                    );
+                const total = DATA.schedules.length;
+                document.getElementById("resultCount").textContent =
+                    shownCount === total
+                        ? total + " schedules"
+                        : shownCount + " of " + total + " schedules";
+            }
+
+            function formatDuration(sec) {
+                if (sec == null) return "-";
+                if (sec < 60) return sec + "s";
+                const rest = sec % 60;
+                return (
+                    Math.floor(sec / 60) + "m" + (rest > 0 ? rest + "s" : "")
+                );
+            }
+
+            const slotIssueReasonLabel = {
+                NO_RUN_IN_WINDOW: "no actual run in displayed window",
+                RUN_NOT_ALIGNED_TO_SLOT:
+                    "actual runs exist but do not overlap this slot",
+                COLLECTED_RUNS_CAPPED:
+                    "runs list capped by max-results; this slot cannot be fully validated",
+            };
+
+            const runInSlotCategoryLabel = {
+                observable: "run tracking is available for this target",
+                not_observable_target:
+                    "run tracking is not available for this target type (for example, unsupported services or actions)",
+                not_scheduled_today:
+                    "this schedule is not expected to run on the displayed day",
+            };
+
+            let selectedSchedule = null;
+
+            function selectRow(schedule) {
+                selectedSchedule = schedule;
+                timeline.querySelectorAll(".row:not(.head)").forEach((row) => {
+                    row.classList.toggle("selected", row.schedule === schedule);
+                });
+            }
+
+            function openDetail(s, targetDisplayName) {
+                const make = (tag, text, className) => {
+                    const el = document.createElement(tag);
+                    if (text !== undefined) el.textContent = text;
+                    if (className) el.className = className;
+                    return el;
+                };
+                const head = make("div", undefined, "detail-head");
+                const title = make("h2", s.schedule_name);
+                title.id = "detailTitle";
+                const close = make("button", "Close", "settings-close");
+                close.type = "button";
+                close.onclick = closeDetail;
+                head.append(title, close);
+
+                const list = make("dl");
+                [
+                    ["State", s.enabled === false ? "Disabled" : "Enabled"],
+                    ["Region", s.region],
+                    ["Description", s.description],
+                    ["Schedule", s.schedule_expression],
+                    [
+                        "Schedule time zone",
+                        s.schedule_expression_timezone_label ||
+                            s.schedule_expression_timezone ||
+                            "UTC",
+                    ],
+                    ["Trigger", s.trigger_label],
+                    [
+                        "Next run",
+                        s.next_invocation_label || s.next_invocation_at,
+                    ],
+                    ["Target service", s.target_service],
+                    ["Target action", s.target_action],
+                    ["Target", targetDisplayName],
+                    ["Target ARN", s.target_arn],
+                    [
+                        "Run tracking",
+                        runInSlotCategoryLabel[s.run_in_slot_category] ||
+                            runInSlotCategoryLabel.observable,
+                    ],
+                    [
+                        "Slots without a run",
+                        (s.slot_run_issues || [])
+                            .map(
+                                (x) =>
+                                    x.slot_label +
+                                    ": " +
+                                    (slotIssueReasonLabel[x.reason] ||
+                                        x.reason),
+                            )
+                            .join("\n"),
+                    ],
+                ].forEach(([label, value]) => {
+                    if (value)
+                        list.append(make("dt", label), make("dd", value));
+                });
+
+                const runs = s.runs || [];
+                const heading = make("h3", "Runs: " + runs.length);
+                if (s.runs_capped)
+                    heading.append(make("span", "max", "badge warn"));
+                const panel = document.getElementById("detail");
+                panel.replaceChildren(head, list, heading);
+                if (runs.length === 0) {
+                    panel.append(
+                        make("p", "No runs were collected for this day."),
+                    );
+                } else {
+                    const table = make("table");
+                    const header = make("tr");
+                    ["Status", "Start", "End", "Duration"].forEach((label) => {
+                        const th = make("th", label);
+                        th.scope = "col";
+                        header.append(th);
+                    });
+                    table.append(header);
+                    runs.forEach((r) => {
+                        const tr = make("tr");
+                        tr.append(
+                            make(
+                                "td",
+                                displayRunStatus(r.status),
+                                runClass(r.status) === "run-fail"
+                                    ? "run-status-fail"
+                                    : "",
+                            ),
+                            make("td", r.start_label || r.start_at || "-"),
+                            make("td", r.end_label || r.end_at || "-"),
+                            make("td", formatDuration(r.duration_sec)),
+                        );
+                        table.append(tr);
+                    });
+                    panel.append(table);
                 }
-                link.style.display = "none";
+                panel.hidden = false;
+                panel.scrollTop = 0;
+                selectRow(s);
+                panel.focus();
+            }
+
+            function closeDetail() {
+                const panel = document.getElementById("detail");
+                if (panel.hidden) return;
+                panel.hidden = true;
+                const button = timeline.querySelector(
+                    ".row.selected .detail-button",
+                );
+                selectRow(null);
+                button?.focus({ preventScroll: true });
             }
 
             function setupSettingsDialog() {
@@ -1808,6 +2104,20 @@
                 return true;
             }
 
+            function matchesSearch(s, terms) {
+                const text = [
+                    s.schedule_name,
+                    s.description,
+                    s.region,
+                    s.trigger_label,
+                    s.target_name,
+                    s.target_arn,
+                ]
+                    .join("\n")
+                    .toLowerCase();
+                return terms.every((term) => text.includes(term));
+            }
+
             function clearFilters() {
                 [
                     "scheduleSearch",
@@ -1851,11 +2161,11 @@
                 const stVal = document.getElementById("runStatusFilter").value;
                 const hideDisabled =
                     document.getElementById("hideDisabled").checked;
-                const searchVal = (
-                    document.getElementById("scheduleSearch")?.value || ""
-                )
-                    .toLowerCase()
-                    .trim();
+                const terms = document
+                    .getElementById("scheduleSearch")
+                    .value.toLowerCase()
+                    .split(/\s+/)
+                    .filter(Boolean);
                 const rows = DATA.schedules
                     .filter(
                         (s) =>
@@ -1864,28 +2174,10 @@
                             (!tVal || (s.trigger_type || "") === tVal) &&
                             hasMatchingRunStatus(s, stVal) &&
                             (!hideDisabled || s.enabled !== false) &&
-                            (!searchVal ||
-                                (s.schedule_name || "")
-                                    .toLowerCase()
-                                    .includes(searchVal)),
+                            matchesSearch(s, terms),
                     )
                     .sort(compareSchedules);
-
-                const slotIssueReasonLabel = {
-                    NO_RUN_IN_WINDOW: "no actual run in displayed window",
-                    RUN_NOT_ALIGNED_TO_SLOT:
-                        "actual runs exist but do not overlap this slot",
-                    COLLECTED_RUNS_CAPPED:
-                        "runs list capped by max-results; this slot cannot be fully validated",
-                };
-
-                const runInSlotCategoryLabel = {
-                    observable: "run tracking is available for this target",
-                    not_observable_target:
-                        "run tracking is not available for this target type (for example, unsupported services or actions)",
-                    not_scheduled_today:
-                        "this schedule is not expected to run on the displayed day",
-                };
+                renderFilterState(rows.length);
 
                 const alignmentBySchedule = new Map();
                 (DATA.alignment_issues || []).forEach((issue) => {
@@ -2045,7 +2337,8 @@
 
                 for (let i = 0; i < 144; i++) {
                     const c = document.createElement("div");
-                    c.className = "cell hour";
+                    c.className =
+                        "cell hour" + (i % 6 === 0 ? " hour-start" : "");
                     c.textContent =
                         i % 6 === 0
                             ? (DATA.window.hour_labels || [])[
@@ -2069,6 +2362,9 @@
                     const row = document.createElement("div");
                     row.className = "row";
                     if (s.enabled === false) row.className += " disabled";
+                    if (s === selectedSchedule) row.className += " selected";
+                    // Schedule IDs omit the group, so they are not unique.
+                    row.schedule = s;
                     const hasFailedRuns = (s.runs || []).some(
                         (r) => runClass(r.status) === "run-fail",
                     );
@@ -2081,6 +2377,18 @@
                         s.schedule_name,
                         s.schedule_group_name,
                     );
+                    const detailButton = document.createElement("button");
+                    detailButton.type = "button";
+                    detailButton.className = "detail-button";
+                    detailButton.textContent = "›";
+                    detailButton.title = "Show details and runs";
+                    detailButton.setAttribute(
+                        "aria-label",
+                        "Show details of " + s.schedule_name,
+                    );
+                    detailButton.onclick = () =>
+                        openDetail(s, targetDisplayName);
+                    scheduleCol.appendChild(detailButton);
                     scheduleCol.appendChild(
                         makeIcon(s.service, {
                             href: scheduleConsoleURL,
@@ -2199,7 +2507,7 @@
 
                     for (let i = 0; i < 144; i++) {
                         const cell = document.createElement("div");
-                        let cls = "cell";
+                        let cls = i % 6 === 0 ? "cell hour-start" : "cell";
                         if (displaySlots[i] === 1) {
                             cls += !s.expected_in_window
                                 ? " sch-outday"
@@ -2208,6 +2516,7 @@
                         const runSlot = runSlots.get(i);
                         if (runSlot) cls += " " + runSlot.className;
                         cell.className = cls;
+                        cell.onclick = detailButton.onclick;
                         cell.onmousemove = (e) => {
                             const bounds = slotBounds(i);
                             const scheduled = displaySlots[i] === 1;
@@ -2218,15 +2527,8 @@
                             const shownRuns = slotRuns.slice(0, 20);
                             const statusColor = (st) =>
                                 runClass(st) === "run-fail"
-                                    ? "#f85149"
-                                    : "#16a34a";
-                            const fmtDur = (sec) => {
-                                if (sec == null) return "-";
-                                if (sec < 60) return sec + "s";
-                                const m = Math.floor(sec / 60),
-                                    s2 = sec % 60;
-                                return m + "m" + (s2 > 0 ? s2 + "s" : "");
-                            };
+                                    ? "#ff9b94"
+                                    : "#6ee7a0";
                             const runsHtml =
                                 shownRuns.length > 0
                                     ? '<table style="width:100%;margin-top:6px;border-collapse:collapse;font-size:11px">' +
@@ -2262,7 +2564,9 @@
                                                   ) +
                                                   "</td>" +
                                                   '<td style="text-align:right;padding:2px 4px">' +
-                                                  fmtDur(r.duration_sec) +
+                                                  formatDuration(
+                                                      r.duration_sec,
+                                                  ) +
                                                   "</td>" +
                                                   "</tr>",
                                           )
@@ -2439,6 +2743,14 @@
             setupDisabledToggle();
             setupColumnVisibilityControls();
             setupErrorsLink();
+            setupFailedSummary();
+            document.addEventListener("keydown", (e) => {
+                if (
+                    e.key === "Escape" &&
+                    !document.getElementById("settingsDialog").open
+                )
+                    closeDetail();
+            });
             setupSettingsDialog();
             setupSettingsPersistence();
             render();

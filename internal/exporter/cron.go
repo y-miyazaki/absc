@@ -197,6 +197,7 @@ type SlotRunIssue struct {
 type Window struct {
 	Start       string   `json:"start"`
 	End         string   `json:"end"`
+	Label       string   `json:"label,omitempty"`
 	HourLabels  []string `json:"hour_labels,omitempty"`
 	SlotLabels  []string `json:"slot_labels,omitempty"`
 	SlotMinutes int      `json:"slot_minutes"`
@@ -222,6 +223,7 @@ func BuildOutputWithOptions(accountID string, now, since time.Time, loc *time.Lo
 		Window: Window{
 			Start:       dayStart.Format(time.RFC3339),
 			End:         dayStart.Add(hoursPerDay * time.Hour).Format(time.RFC3339),
+			Label:       dayStart.Format("2006-01-02 (Mon)"),
 			SlotMinutes: slotMinutes,
 			HourLabels:  buildHourLabels(dayStart),
 			SlotLabels:  buildSlotLabels(dayStart),

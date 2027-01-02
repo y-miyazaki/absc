@@ -83,6 +83,9 @@ func TestBuildOutput_PopulatesDisplayLabels(t *testing.T) {
 	if got, want := len(out.Window.SlotLabels), 144; got != want {
 		t.Fatalf("len(window.slot_labels) = %d, want %d", got, want)
 	}
+	if got, want := out.Window.Label, "2026-03-18 (Wed)"; got != want {
+		t.Fatalf("window.label = %q, want %q", got, want)
+	}
 	if got, want := out.Window.SlotLabels[3], "00:30 - 00:40"; got != want {
 		t.Fatalf("window.slot_labels[3] = %q, want %q", got, want)
 	}

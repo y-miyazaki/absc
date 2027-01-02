@@ -4,6 +4,8 @@
 
 ## HTML 出力
 
+デザインの判断に迷ったら、[NN/g の Data Tables](https://www.nngroup.com/articles/data-tables/) と [Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines) を参考にする。このファイルと食い違うときは、このファイルに従う。
+
 対象は `index.html`(`internal/exporter/html_template.html`)と `errors.html`(`internal/exporter/cron.go` の `errorsHTMLTemplate`)。表示する値の決まりは [docs/schedule_timeline_design.md](docs/schedule_timeline_design.md) が正。
 
 ### デザインの方向性
@@ -13,6 +15,8 @@ AWS の運用担当者が「予定どおり動いたか、どれが失敗した�
 - **主役はタイムライン。** 幅 1440px の画面で、初期設定のまま時間軸が見えるようにする。固定列を増やす、または広げるときは、残る幅を確認する。
 - **失敗を最初に見せる。** 強い色は状態(成功、失敗、予定)だけに使い、飾りには使わない。
 - **状態を色だけで表さない。** 記号か文字を添える。凡例には色コードではなく意味を書く。
+- **ツールチップだけに情報を置かない。** ツールチップの内容は、キーボードでも開ける詳細パネルでも読めるようにする。
+- **絞り込みは隠さない。** 設定画面ではなくタイムラインの上に置き、使用中の条件と「全体のうち何件か」を表示する。
 - **0件とエラーも画面として作る。** 検索結果が0件のときは、そのことと戻し方を表示する。
 - 主な対象は PC(幅 1280px 以上)。狭い画面では、崩れずに検索と内容の確認ができればよい。
 - 大きな見出し画像、グラデーションの追加、読み込み時のアニメーションは入れない。
