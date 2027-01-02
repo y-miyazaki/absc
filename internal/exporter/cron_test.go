@@ -3,6 +3,7 @@
 package exporter
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -1002,6 +1003,48 @@ func TestWriteHTML_WritesIconAssets(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "assets", "icons", "lambda.svg")); err != nil {
 		t.Fatalf("icon asset not written: %v", err)
+	}
+}
+
+func TestWriteHTML_EmbedsPayload(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		value string
+	}{
+		{name: "empty value", value: ""},
+		{name: "closing script tag", value: `</script><script>alert(1)</script>`},
+		{name: "event handler and quotes", value: `<img src=x onerror="alert('1')">`},
+		{name: "japanese text", value: "日次バッチ & 集計"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			path := filepath.Join(t.TempDir(), "index.html")
+			if err := WriteHTML(path, &Output{Schedules: []Schedule{{ScheduleName: tt.value, Description: tt.value}}}); err != nil {
+				t.Fatalf("WriteHTML() error = %v", err)
+			}
+			b, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("os.ReadFile() error = %v", err)
+			}
+			page := string(b)
+			if strings.Contains(page, "@@") {
+				t.Fatal("WriteHTML() left a placeholder in the page")
+			}
+			// Read the payload the way a browser does: it ends at the first closing script tag.
+			_, rest, _ := strings.Cut(page, `<script id="payload" type="application/json">`)
+			payload, _, _ := strings.Cut(rest, "</script>")
+			var got Output
+			if err := json.Unmarshal([]byte(payload), &got); err != nil {
+				t.Fatalf("json.Unmarshal(payload) error = %v", err)
+			}
+			if len(got.Schedules) != 1 || got.Schedules[0].ScheduleName != tt.value || got.Schedules[0].Description != tt.value {
+				t.Fatalf("payload schedules = %+v, want name and description %q", got.Schedules, tt.value)
+			}
+		})
 	}
 }
 

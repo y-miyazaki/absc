@@ -270,11 +270,11 @@ output/
 `index.html` is a timeline viewer backed by the same JSON payload. It provides:
 
 - Account metadata shown as `accountName(accountID)` when available
-- Schedule name search, and filters for service, region, trigger type, and run status (failed/completed)
-- Option to hide disabled schedules, and settings for column visibility and width
+- Schedule name search, and filters for service, region, trigger type, and run status (failed/completed), with a button to clear them when nothing matches
+- Option to hide disabled schedules, and settings for column visibility and width (the description and target columns are hidden by default, so that the timeline fits on the screen)
 - Slot/run issue diagnostics with links to `slot_run_issues.csv` and `errors.html`
 - Trigger type column showing the schedule expression, or the event pattern `source` values (rule name when there is none)
-- Sorting by clicking the schedule, region, description, trigger, or target column header
+- Sorting with the schedule, region, description, trigger, or target column header, by mouse or keyboard
 - Links from schedule and target names to the AWS Management Console
 - Column visibility and width settings saved in the browser's local storage
 - Sticky schedule name column

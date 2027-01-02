@@ -19,11 +19,11 @@
                 --run-success: #16a34a;
                 --run-fail: #f85149;
                 --scheduled: #2563eb;
-                --schedule-col-width: 420px;
+                --schedule-col-width: 300px;
                 --region-col-width: 130px;
                 --description-col-width: 280px;
                 --target-col-width: 320px;
-                --trigger-col-width: 280px;
+                --trigger-col-width: 200px;
             }
             body {
                 margin: 0;
@@ -86,8 +86,8 @@
                 color: var(--sub);
             }
             #scheduleSearch:focus {
-                outline: none;
-                border-color: #9eaab3;
+                outline: 2px solid var(--accent);
+                outline-offset: 1px;
             }
             .settings-open {
                 flex-shrink: 0;
@@ -427,6 +427,30 @@
                 background: #f3f8f8;
                 z-index: 40;
             }
+            .sort-button {
+                width: 100%;
+                padding: 0;
+                border: none;
+                background: transparent;
+                color: inherit;
+                font: inherit;
+                text-align: left;
+                cursor: pointer;
+            }
+            .sort-button:focus-visible {
+                outline: 2px solid var(--accent);
+                outline-offset: -2px;
+            }
+            .empty-state {
+                position: sticky;
+                left: 0;
+                width: fit-content;
+                padding: 24px 16px;
+                font-size: 13px;
+            }
+            .empty-state button {
+                margin-left: 8px;
+            }
             .left-col.hidden {
                 display: none;
             }
@@ -598,6 +622,7 @@
                         id="scheduleSearch"
                         type="search"
                         placeholder="Search schedules…"
+                        aria-label="Search schedules"
                         autocomplete="off"
                     />
                 </div>
@@ -647,25 +672,37 @@
                                 <div class="control-row">
                                     <div class="control-label">Service</div>
                                     <div class="control-value">
-                                        <select id="serviceFilter"></select>
+                                        <select
+                                            id="serviceFilter"
+                                            aria-label="Service"
+                                        ></select>
                                     </div>
                                 </div>
                                 <div class="control-row">
                                     <div class="control-label">Region</div>
                                     <div class="control-value">
-                                        <select id="regionFilter"></select>
+                                        <select
+                                            id="regionFilter"
+                                            aria-label="Region"
+                                        ></select>
                                     </div>
                                 </div>
                                 <div class="control-row">
                                     <div class="control-label">Trigger</div>
                                     <div class="control-value">
-                                        <select id="triggerFilter"></select>
+                                        <select
+                                            id="triggerFilter"
+                                            aria-label="Trigger"
+                                        ></select>
                                     </div>
                                 </div>
                                 <div class="control-row">
                                     <div class="control-label">Run Status</div>
                                     <div class="control-value">
-                                        <select id="runStatusFilter">
+                                        <select
+                                            id="runStatusFilter"
+                                            aria-label="Run Status"
+                                        >
                                             <option value="">all</option>
                                             <option value="failed">
                                                 failed
@@ -698,13 +735,14 @@
                                     <div class="control-value">
                                         <input
                                             id="nameWidth"
+                                            aria-label="Schedule column width"
                                             type="range"
                                             min="220"
                                             max="640"
                                             step="10"
-                                            value="420"
+                                            value="300"
                                         />
-                                        <span id="nameWidthValue">420px</span>
+                                        <span id="nameWidthValue">300px</span>
                                     </div>
                                 </div>
                                 <div id="regionRowWrap" class="control-row">
@@ -713,11 +751,13 @@
                                         <label
                                             ><input
                                                 id="showRegion"
+                                                aria-label="Show Region column"
                                                 type="checkbox"
                                                 checked
                                         /></label>
                                         <input
                                             id="regionWidth"
+                                            aria-label="Region column width"
                                             type="range"
                                             min="80"
                                             max="300"
@@ -737,11 +777,12 @@
                                         <label
                                             ><input
                                                 id="showDescription"
+                                                aria-label="Show Description column"
                                                 type="checkbox"
-                                                checked
                                         /></label>
                                         <input
                                             id="descriptionWidth"
+                                            aria-label="Description column width"
                                             type="range"
                                             min="180"
                                             max="720"
@@ -763,19 +804,21 @@
                                         <label
                                             ><input
                                                 id="showTrigger"
+                                                aria-label="Show Trigger column"
                                                 type="checkbox"
                                                 checked
                                         /></label>
                                         <input
                                             id="triggerWidth"
+                                            aria-label="Trigger column width"
                                             type="range"
                                             min="180"
                                             max="720"
                                             step="10"
-                                            value="280"
+                                            value="200"
                                         />
                                         <span id="triggerWidthValue"
-                                            >280px</span
+                                            >200px</span
                                         >
                                     </div>
                                 </div>
@@ -789,11 +832,12 @@
                                         <label
                                             ><input
                                                 id="showTarget"
+                                                aria-label="Show Target column"
                                                 type="checkbox"
-                                                checked
                                         /></label>
                                         <input
                                             id="targetWidth"
+                                            aria-label="Target column width"
                                             type="range"
                                             min="180"
                                             max="720"
@@ -937,12 +981,12 @@
                     ),
                     showTrigger: !!(showTrigger && showTrigger.checked),
                     showTarget: !!(showTarget && showTarget.checked),
-                    nameWidth: nameWidth ? nameWidth.value : "420",
+                    nameWidth: nameWidth ? nameWidth.value : "300",
                     regionWidth: regionWidth ? regionWidth.value : "130",
                     descriptionWidth: descriptionWidth
                         ? descriptionWidth.value
                         : "280",
-                    triggerWidth: triggerWidth ? triggerWidth.value : "280",
+                    triggerWidth: triggerWidth ? triggerWidth.value : "200",
                     targetWidth: targetWidth ? targetWidth.value : "320",
                 };
 
@@ -971,22 +1015,18 @@
                 const targetWidth = document.getElementById("targetWidth");
                 if (showRegion && typeof settings.showRegion === "boolean") {
                     showRegion.checked = settings.showRegion;
-                    showRegion.dataset.restored = "1";
                 }
                 if (
                     showDescription &&
                     typeof settings.showDescription === "boolean"
                 ) {
                     showDescription.checked = settings.showDescription;
-                    showDescription.dataset.restored = "1";
                 }
                 if (showTrigger && typeof settings.showTrigger === "boolean") {
                     showTrigger.checked = settings.showTrigger;
-                    showTrigger.dataset.restored = "1";
                 }
                 if (showTarget && typeof settings.showTarget === "boolean") {
                     showTarget.checked = settings.showTarget;
-                    showTarget.dataset.restored = "1";
                 }
                 if (nameWidth && settings.nameWidth != null) {
                     nameWidth.value = String(settings.nameWidth);
@@ -1082,7 +1122,7 @@
                 const targetValue = document.getElementById("targetWidthValue");
 
                 const applySchedule = () => {
-                    const width = Number(scheduleSlider.value) || 420;
+                    const width = Number(scheduleSlider.value) || 300;
                     document.documentElement.style.setProperty(
                         "--schedule-col-width",
                         width + "px",
@@ -1109,7 +1149,7 @@
                     applyStickyColumns();
                 };
                 const applyTrigger = () => {
-                    const width = Number(triggerSlider.value) || 280;
+                    const width = Number(triggerSlider.value) || 200;
                     document.documentElement.style.setProperty(
                         "--trigger-col-width",
                         width + "px",
@@ -1202,27 +1242,10 @@
                     triggerWrap.style.display = hasTrigger ? "" : "none";
                 if (targetWrap)
                     targetWrap.style.display = hasTarget ? "" : "none";
-                if (descriptionToggle) {
-                    if (!hasDescription) {
-                        descriptionToggle.checked = false;
-                    } else if (descriptionToggle.dataset.restored !== "1") {
-                        descriptionToggle.checked = true;
-                    }
-                }
-                if (triggerToggle) {
-                    if (!hasTrigger) {
-                        triggerToggle.checked = false;
-                    } else if (triggerToggle.dataset.restored !== "1") {
-                        triggerToggle.checked = true;
-                    }
-                }
-                if (targetToggle) {
-                    if (!hasTarget) {
-                        targetToggle.checked = false;
-                    } else if (targetToggle.dataset.restored !== "1") {
-                        targetToggle.checked = true;
-                    }
-                }
+                if (descriptionToggle && !hasDescription)
+                    descriptionToggle.checked = false;
+                if (triggerToggle && !hasTrigger) triggerToggle.checked = false;
+                if (targetToggle && !hasTarget) targetToggle.checked = false;
                 if (showRegion) showRegion.onchange = render;
                 if (descriptionToggle) descriptionToggle.onchange = render;
                 if (triggerToggle) triggerToggle.onchange = render;
@@ -1236,7 +1259,7 @@
                             document.documentElement,
                         ).getPropertyValue("--schedule-col-width"),
                         10,
-                    ) || 420;
+                    ) || 300;
                 const regionWidth =
                     parseInt(
                         getComputedStyle(
@@ -1257,7 +1280,7 @@
                             document.documentElement,
                         ).getPropertyValue("--trigger-col-width"),
                         10,
-                    ) || 280;
+                    ) || 200;
                 const targetWidth =
                     parseInt(
                         getComputedStyle(
@@ -1758,6 +1781,10 @@
                     currentSortAsc = true;
                 }
                 render();
+                // render() rebuilds the header, so give the focus back to the same button.
+                timeline
+                    .querySelector('[data-sort="' + col + '"]')
+                    ?.focus({ preventScroll: true });
             }
 
             function sortIndicator(col) {
@@ -1779,6 +1806,40 @@
                     );
                 }
                 return true;
+            }
+
+            function clearFilters() {
+                [
+                    "scheduleSearch",
+                    "serviceFilter",
+                    "regionFilter",
+                    "triggerFilter",
+                    "runStatusFilter",
+                ].forEach((id) => {
+                    document.getElementById(id).value = "";
+                });
+                document.getElementById("hideDisabled").checked = false;
+                render();
+                document.getElementById("scheduleSearch").focus();
+            }
+
+            function emptyState() {
+                const box = document.createElement("div");
+                box.className = "empty-state";
+                box.setAttribute("role", "status");
+                if (DATA.schedules.length === 0) {
+                    box.textContent = "No schedules were collected.";
+                    return box;
+                }
+                box.textContent =
+                    "No schedules match the current search and filters.";
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "settings-close";
+                button.textContent = "Clear search and filters";
+                button.onclick = clearFilters;
+                box.appendChild(button);
+                return box;
             }
 
             function render() {
@@ -1961,48 +2022,26 @@
 
                 const head = document.createElement("div");
                 head.className = "row head";
-                const sortableStyle = "cursor:pointer;user-select:none";
-                const scheduleHead = document.createElement("div");
-                scheduleHead.className =
-                    "left-col sticky-col schedule-col col-title";
-                scheduleHead.textContent =
-                    "Schedule" + sortIndicator("schedule");
-                scheduleHead.style.cssText = sortableStyle;
-                scheduleHead.onclick = () => onHeaderSort("schedule");
-                head.appendChild(scheduleHead);
-
-                const regionHead = document.createElement("div");
-                regionHead.className =
-                    "left-col sticky-col region-col col-title";
-                regionHead.textContent = "Region" + sortIndicator("region");
-                regionHead.style.cssText = sortableStyle;
-                regionHead.onclick = () => onHeaderSort("region");
-                head.appendChild(regionHead);
-
-                const descriptionHead = document.createElement("div");
-                descriptionHead.className =
-                    "left-col sticky-col description-col col-title";
-                descriptionHead.textContent =
-                    "Description" + sortIndicator("description");
-                descriptionHead.style.cssText = sortableStyle;
-                descriptionHead.onclick = () => onHeaderSort("description");
-                head.appendChild(descriptionHead);
-
-                const triggerHead = document.createElement("div");
-                triggerHead.className =
-                    "left-col sticky-col trigger-col col-title";
-                triggerHead.textContent = "Trigger" + sortIndicator("trigger");
-                triggerHead.style.cssText = sortableStyle;
-                triggerHead.onclick = () => onHeaderSort("trigger");
-                head.appendChild(triggerHead);
-
-                const targetHead = document.createElement("div");
-                targetHead.className =
-                    "left-col sticky-col target-col col-title";
-                targetHead.textContent = "Target" + sortIndicator("target");
-                targetHead.style.cssText = sortableStyle;
-                targetHead.onclick = () => onHeaderSort("target");
-                head.appendChild(targetHead);
+                [
+                    ["schedule", "Schedule"],
+                    ["region", "Region"],
+                    ["description", "Description"],
+                    ["trigger", "Trigger"],
+                    ["target", "Target"],
+                ].forEach(([col, label]) => {
+                    const cell = document.createElement("div");
+                    cell.className =
+                        "left-col sticky-col " + col + "-col col-title";
+                    const button = document.createElement("button");
+                    button.type = "button";
+                    button.className = "sort-button";
+                    button.dataset.sort = col;
+                    button.textContent = label + sortIndicator(col);
+                    button.title = "Sort by " + label;
+                    button.onclick = () => onHeaderSort(col);
+                    cell.appendChild(button);
+                    head.appendChild(cell);
+                });
 
                 for (let i = 0; i < 144; i++) {
                     const c = document.createElement("div");
@@ -2018,6 +2057,7 @@
 
                 timeline.innerHTML = "";
                 timeline.appendChild(head);
+                if (rows.length === 0) timeline.appendChild(emptyState());
 
                 rows.forEach((s) => {
                     const slotIssueByIndex = new Map();
