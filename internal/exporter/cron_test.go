@@ -913,3 +913,16 @@ func TestWriteSlotRunIssuesCSV_EscapesFormula(t *testing.T) {
 		t.Fatalf("csv = %q, want suffix %q", b, want)
 	}
 }
+
+func TestWriteSlotRunIssuesCSV_FlushError(t *testing.T) {
+	t.Parallel()
+
+	const fullDevice = "/dev/full"
+	if _, err := os.Stat(fullDevice); err != nil {
+		t.Skip("/dev/full is not available")
+	}
+
+	if err := WriteSlotRunIssuesCSV(fullDevice, &Output{}); err == nil {
+		t.Fatal("WriteSlotRunIssuesCSV() error = nil, want flush error")
+	}
+}
