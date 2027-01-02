@@ -19,6 +19,7 @@ import (
 const (
 	cloudTrailLookupMaxResults int32 = 50
 	cloudTrailSplitParts             = 2
+	cloudTrailStatusFailed           = "FAILED"
 	cloudTrailWindowDuration         = 24 * time.Hour
 )
 
@@ -175,6 +176,17 @@ func cloudTrailResourceNames(event *cloudtrailtypes.Event, prefix string) []stri
 	return resourceNames
 }
 
+func cloudTrailRequestFailed(event *cloudtrailtypes.Event) bool {
+	var envelope struct {
+		//nolint:tagliatelle // CloudTrail event payload uses errorCode.
+		ErrorCode string `json:"errorCode"`
+	}
+	if err := json.Unmarshal([]byte(aws.ToString(event.CloudTrailEvent)), &envelope); err != nil {
+		return false
+	}
+	return envelope.ErrorCode != ""
+}
+
 func firstNonEmpty(values ...string) string {
 	for _, value := range values {
 		if strings.TrimSpace(value) != "" {
@@ -255,7 +267,13 @@ func genericCloudTrailRunsFromEvent(
 	}}
 }
 
-func cloudTrailRunFromEvent(event *cloudtrailtypes.Event, envelopeEventID, status string) resourcescore.Run {
+// cloudTrailRunFromEvent builds a run for one request. A request that CloudTrail recorded with
+// an errorCode was rejected, so it is reported as failed instead of the requested status.
+func cloudTrailRunFromEvent(event *cloudtrailtypes.Event, envelopeEventID, requestedStatus string) resourcescore.Run {
+	status := requestedStatus
+	if cloudTrailRequestFailed(event) {
+		status = cloudTrailStatusFailed
+	}
 	runID := firstNonEmpty(aws.ToString(event.EventId), envelopeEventID, helpers.FormatRFC3339NanoUTC(*event.EventTime))
 	return resourcescore.Run{
 		RunID:         runID,

@@ -283,7 +283,10 @@ func BuildOutputWithOptions(accountID string, now, since time.Time, loc *time.Lo
 		}
 		emitSlotIssues := runInSlotCategory == runInSlotCategoryObservable
 		var slotIssues []SlotRunIssue
-		if s.Enabled && emitSlotIssues {
+		// rate() slots are counted from 00:00, not from the real start time, so a missing
+		// overlap does not show a missed run.
+		isRate := strings.HasPrefix(strings.TrimSpace(s.ScheduleExpression), "rate(")
+		if s.Enabled && emitSlotIssues && !isRate {
 			issueReason := slotIssueNoRunInWindow
 			if s.RunsCapped {
 				issueReason = slotIssueCollectedRunsCapped

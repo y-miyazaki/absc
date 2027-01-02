@@ -129,7 +129,7 @@ The current primary measurable actions are:
 - `glue:startJobRun` or direct Glue targets without an explicit action label: Glue API
 - `sfn:startExecution` or direct Step Functions targets without an explicit action label: Step Functions API
 
-For known target kinds outside those primary actions, ABSC records CloudTrail request-oriented runs such as `UPDATE_REQUESTED`, `CREATE_REQUESTED`, or `ACTION_REQUESTED`. These CloudTrail-derived runs indicate that the action was observed, but they do not imply authoritative completion timing.
+For known target kinds outside those primary actions, ABSC records CloudTrail request-oriented runs such as `UPDATE_REQUESTED`, `CREATE_REQUESTED`, or `ACTION_REQUESTED`. A request that CloudTrail recorded with an `errorCode` is reported as `FAILED`. These CloudTrail-derived runs indicate that the action was observed, but they do not imply authoritative completion timing.
 
 ### maxResults
 
@@ -179,6 +179,7 @@ Slot issues are emitted only when all of the following conditions are met.
 - The schedule is enabled (`enabled = true`).
 - The target kind is observable (`run_in_slot_category = observable`).
 - The schedule is expected to fire within the window (`expected_in_window = true`).
+- The expression is not `rate()`, because its slot template starts at `00:00` and not at the real start time of the schedule.
 
 ### Issue Reasons
 

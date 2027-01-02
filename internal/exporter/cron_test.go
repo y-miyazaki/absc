@@ -950,3 +950,27 @@ func TestHTMLTemplate_ListsNonFailureStatuses(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildOutput_RateScheduleHasNoSlotIssues(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 3, 19, 1, 0, 0, 0, time.UTC)
+	slots := make([]int, 144)
+	slots[0] = 1
+
+	out := BuildOutput("123456789012", now, now.Add(-24*time.Hour), time.UTC, []resources.Schedule{{
+		ID:                 "rate",
+		ScheduleExpression: "rate(1 day)",
+		TargetKind:         "lambda",
+		Enabled:            true,
+		Slots:              slots,
+	}}, nil)
+
+	got := out.Schedules[0]
+	if !got.ExpectedInWindow || got.RunInSlotCategory != runInSlotCategoryObservable {
+		t.Fatalf("expected_in_window = %v, category = %q", got.ExpectedInWindow, got.RunInSlotCategory)
+	}
+	if len(got.SlotRunIssues) != 0 {
+		t.Fatalf("slot_run_issues = %v, want none", got.SlotRunIssues)
+	}
+}

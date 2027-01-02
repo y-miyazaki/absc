@@ -147,6 +147,11 @@ func (c *ecsCollector) cloudTrailRunsFromEvent(event *cloudtrailtypes.Event, sin
 	baseClusterARN := firstNonEmpty(envelope.RequestParameters.Cluster, c.firstClusterARN(envelope.ResponseElements.Tasks))
 	baseStartedBy := firstNonEmpty(envelope.RequestParameters.StartedBy, c.firstStartedBy(envelope.ResponseElements.Tasks))
 
+	status := ecsRunStatusStarted
+	if cloudTrailRequestFailed(event) {
+		status = cloudTrailStatusFailed
+	}
+
 	if len(envelope.ResponseElements.Tasks) == 0 {
 		return []ecsCloudTrailRun{{
 			callerARN:  callerARN,
@@ -155,7 +160,7 @@ func (c *ecsCollector) cloudTrailRunsFromEvent(event *cloudtrailtypes.Event, sin
 				RunID:         firstNonEmpty(envelope.EventID, helpers.FormatRFC3339NanoUTC(*event.EventTime)),
 				StartAt:       helpers.FormatRFC3339UTC(*event.EventTime),
 				SourceService: "cloudtrail",
-				Status:        ecsRunStatusStarted,
+				Status:        status,
 			},
 			startedBy:         baseStartedBy,
 			taskDefinitionARN: baseTaskDefinitionARN,
@@ -176,7 +181,7 @@ func (c *ecsCollector) cloudTrailRunsFromEvent(event *cloudtrailtypes.Event, sin
 				RunID:         runID,
 				StartAt:       helpers.FormatRFC3339UTC(*event.EventTime),
 				SourceService: "cloudtrail",
-				Status:        ecsRunStatusStarted,
+				Status:        status,
 			},
 			startedBy:         firstNonEmpty(task.StartedBy, baseStartedBy),
 			taskDefinitionARN: firstNonEmpty(task.TaskDefinitionARN, baseTaskDefinitionARN),
