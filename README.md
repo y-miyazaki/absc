@@ -60,12 +60,12 @@ Use `--days-ago 0` for today (slots later in the day are then listed as missing 
 ### Using Go Install
 
 ```bash
-go install github.com/y-miyazaki/absc/cmd/absc@v1.0.22
+go install github.com/y-miyazaki/absc/cmd/absc@v1.1.0
 ```
 
 ### Using Release tar.gz
 
-You can download a prebuilt release tarball from the Releases page and install it quickly. The examples below use the `v1.0.22` release.
+You can download a prebuilt release tarball from the Releases page and install it quickly. The examples below use the `v1.1.0` release.
 
 Available platforms:
 
@@ -76,13 +76,13 @@ Available platforms:
 Linux (AMD64) example:
 
 ```bash
-VERSION=v1.0.22 && curl -L https://github.com/y-miyazaki/absc/releases/download/${VERSION}/absc-linux-amd64.tar.gz | tar -xzf - && sudo mv absc /usr/local/bin/ && sudo chmod +x /usr/local/bin/absc
+VERSION=v1.1.0 && curl -L https://github.com/y-miyazaki/absc/releases/download/${VERSION}/absc-linux-amd64.tar.gz | tar -xzf - && sudo mv absc /usr/local/bin/ && sudo chmod +x /usr/local/bin/absc
 ```
 
 macOS (ARM64) example:
 
 ```bash
-VERSION=v1.0.22 && curl -L https://github.com/y-miyazaki/absc/releases/download/${VERSION}/absc-darwin-arm64.tar.gz | tar -xzf - && sudo mv absc /usr/local/bin/ && sudo chmod +x /usr/local/bin/absc
+VERSION=v1.1.0 && curl -L https://github.com/y-miyazaki/absc/releases/download/${VERSION}/absc-darwin-arm64.tar.gz | tar -xzf - && sudo mv absc /usr/local/bin/ && sudo chmod +x /usr/local/bin/absc
 ```
 
 Notes:
@@ -90,7 +90,7 @@ Notes:
 - The release typically ships an `checksums.txt` file. Verify the checksum before installing in production.
 - `checksums.txt` is signed with cosign (keyless); the signature bundle is `checksums.txt.sigstore.json`. Each archive also has an SBOM (`<archive>.sbom.json`).
 - For Windows, download the `.tar.gz` asset from the Releases page and extract the `absc.exe` binary.
-- `go install` is convenient for development. Release tarballs are preferable when you want a pinned binary such as `v1.0.22`.
+- `go install` is convenient for development. Release tarballs are preferable when you want a pinned binary such as `v1.1.0`.
 
 ### Build from Source
 
@@ -397,7 +397,7 @@ jobs:
       # Pass --account-name to enable this feature.
 
       - name: Install absc
-        run: go install github.com/y-miyazaki/absc/cmd/absc@v1.0.22
+        run: go install github.com/y-miyazaki/absc/cmd/absc@v1.1.0
 
       - name: Collect schedules
         run: absc --timezone Asia/Tokyo

@@ -77,7 +77,7 @@ var (
 	newAWSConfig        = awsconfig.Load
 	nowFunc             = time.Now
 	// Build-time version information injected by GoReleaser via ldflags.
-	version            = "v1.0.22"
+	version            = "v1.1.0"
 	writeErrorsHTML    = exporter.WriteErrorsHTML
 	writeHTML          = exporter.WriteHTML
 	writeJSON          = exporter.WriteJSON
