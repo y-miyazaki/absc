@@ -926,3 +926,15 @@ func TestWriteSlotRunIssuesCSV_FlushError(t *testing.T) {
 		t.Fatal("WriteSlotRunIssuesCSV() error = nil, want flush error")
 	}
 }
+
+func TestWriteHTML_WritesIconAssets(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	if err := WriteHTML(filepath.Join(dir, "index.html"), &Output{}); err != nil {
+		t.Fatalf("WriteHTML() error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "assets", "icons", "lambda.svg")); err != nil {
+		t.Fatalf("icon asset not written: %v", err)
+	}
+}

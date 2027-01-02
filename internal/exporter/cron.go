@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"html/template"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -741,7 +740,7 @@ func writeIconAssets(baseDir string) error {
 			continue
 		}
 		// embed.FS paths always use "/", so filepath.Join would break on Windows.
-		embeddedPath := path.Join("assets", "icons", entry.Name())
+		embeddedPath := "assets/icons/" + entry.Name()
 		b, readErr := iconAssets.ReadFile(embeddedPath)
 		if readErr != nil {
 			return fmt.Errorf("read embedded icon %s: %w", entry.Name(), readErr)
