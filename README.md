@@ -1,42 +1,52 @@
 # ABSC - AWS Batch Schedule Collector
 
-![Go](https://custom-icon-badges.herokuapp.com/badge/Go-00ADD8.svg?logo=Go&logoColor=white)
-![Apache-2.0](https://custom-icon-badges.herokuapp.com/badge/license-Apache%202.0-8BB80A.svg?logo=law&logoColor=white)
-[![GitHub release](https://img.shields.io/github/release/y-miyazaki/absc.svg)](https://github.com/y-miyazaki/absc/releases/latest)
-[![on-cd-go-releaser](https://github.com/y-miyazaki/absc/actions/workflows/on-cd-go-releaser.yaml/badge.svg)](https://github.com/y-miyazaki/absc/actions/workflows/on-cd-go-releaser.yaml)
+**See one day of your EventBridge schedules on a single timeline: what was planned, what ran, and what failed.**
 
-ABSC is a command-line tool for collecting AWS cron-style schedules and rendering a schedule timeline viewer as JSON and HTML.
+[![Release](https://img.shields.io/github/v/release/y-miyazaki/absc)](https://github.com/y-miyazaki/absc/releases/latest)
+[![Go version](https://img.shields.io/github/go-mod/go-version/y-miyazaki/absc)](go.mod)
+[![License](https://img.shields.io/github/license/y-miyazaki/absc)](LICENSE)
+[![CI](https://github.com/y-miyazaki/absc/actions/workflows/on-ci-push-go.yaml/badge.svg)](https://github.com/y-miyazaki/absc/actions/workflows/on-ci-push-go.yaml)
 
-It focuses on scheduled workloads managed by EventBridge Rules and EventBridge Scheduler, then enriches each schedule with recent execution history when the target service supports it.
+![Timeline of scheduled jobs with succeeded and failed runs](docs/image/html-viewer-overview.png)
 
-## Features
+Scheduled jobs on AWS are spread over EventBridge Rules, EventBridge Scheduler, and regions, and their results are in another console for each service. ABSC is a single command that collects the schedules, matches them with the runs of Lambda, ECS, Batch, Glue, and Step Functions, and writes one HTML page that you can open, search, and share.
 
-- EventBridge Rules and EventBridge Scheduler collection across multiple regions
-- Event-pattern-based EventBridge Rules collection with run enrichment
-- Timeline-oriented HTML output for one-day schedule visibility
-- Trigger type column (Cron/Event) in the HTML viewer for schedule classification
-- JSON output for automation or secondary processing
-- Target service detection for Lambda, ECS, Batch, Glue, Step Functions, and more
-- Recent run enrichment for Step Functions, Batch, ECS, Glue, and Lambda
-- Timezone-aware rendering for schedule windows and execution timestamps
-- Concurrent collection with configurable lookback range and result limits
+## Why ABSC
 
-## Screenshots
+- **Failures first.** The page counts the schedules with failed runs. One click leaves only those.
+- **Plan and result together.** Scheduled slots and actual runs share a 24-hour timeline in 10-minute slots, so overlaps and quiet hours are easy to see.
+- **Missing runs are listed.** For enabled `cron()` schedules whose target has run tracking, scheduled slots without a run are shown on the page and written to a CSV file.
+- **Nothing to host.** The output is static HTML with the data inside. It opens from disk, offline, or from any web server.
+- **Read-only.** ABSC needs only read permissions, and there is an [IAM policy](#aws-permissions) to copy.
+- **Ready for automation.** The same data is in `schedules.json`, and ABSC runs in [GitHub Actions](#ci-execution).
 
-### Interactive HTML Viewer
+Select a schedule to see its settings and all of its collected runs:
 
-ABSC generates an interactive HTML viewer that allows you to browse collected schedules with ease:
+![Failed schedules with the detail panel open](docs/image/html-viewer-failed-runs.png)
 
-![HTML Viewer Overview](docs/image/html-viewer-overview.png)
+_The screenshots show sample data._
 
-_Interactive HTML viewer showing AWS cron schedules and recent executions_
+## Quick Start
+
+You need AWS credentials with [read-only permissions](#aws-permissions), and Go for this way to install. [Prebuilt binaries](#using-release-targz) are available too.
+
+```bash
+# 1. Install
+go install github.com/y-miyazaki/absc/cmd/absc@latest
+
+# 2. Collect yesterday's schedules and runs
+absc --region ap-northeast-1 --timezone Asia/Tokyo
+
+# 3. Open the timeline (use xdg-open on Linux)
+open ./output/*/schedules/index.html
+```
+
+Use `--days-ago 0` for today (slots later in the day are then listed as missing runs too), and a comma-separated `--region` for several regions. All files are in `./output/{account-id}/schedules/`.
 
 ## Table of Contents
 
 - [Installation](#installation)
-- [Quick Start](#quick-start)
 - [Usage](#usage)
-- [Screenshots](#screenshots)
 - [Collected Data](#collected-data)
 - [Output Format](#output-format)
 - [Configuration](#configuration)
@@ -96,30 +106,6 @@ go build -o absc ./cmd/absc
 absc --help
 ```
 
-## Quick Start
-
-1. Configure AWS credentials.
-
-```bash
-aws configure
-```
-
-2. Generate a schedule timeline.
-
-```bash
-absc --timezone Asia/Tokyo
-```
-
-3. Open the generated output.
-
-```bash
-ls -lh ./output/*/schedules/
-```
-
-The main artifacts are generated under `./output/{account-id}/schedules/`.
-
-In the generated HTML viewer and errors page, the account header is displayed as `accountName(accountID)` when `--account-name` is set and the account name can be resolved.
-
 ## Usage
 
 ### Basic Commands
@@ -151,6 +137,8 @@ absc --output-dir /path/to/output
 ```
 
 `--days-ago` selects a calendar-day window in the chosen timezone (`0=today`, `1=yesterday`, `2=two days ago`). ABSC always anchors the display and CloudTrail collection window to that day's `00:00:00` and collects exactly one day (`00:00:00` to `24:00:00`).
+
+In the generated HTML viewer and errors page, the account header is displayed as `accountName(accountID)` when `--account-name` is set and the account name can be resolved.
 
 See [docs/specification.md](docs/specification.md) for the exact timeline window model.
 
@@ -393,13 +381,13 @@ jobs:
       id-token: write
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.27.4"
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::123456789012:role/GitHubActionsRole
           aws-region: ap-northeast-1
@@ -415,7 +403,7 @@ jobs:
         run: absc --timezone Asia/Tokyo
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: absc-output
           path: output/

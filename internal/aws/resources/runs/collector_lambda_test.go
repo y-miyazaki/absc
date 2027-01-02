@@ -287,6 +287,11 @@ func TestLambdaCollector_FunctionNameExtraction(t *testing.T) {
 			want:           "",
 		},
 		{
+			name:           "name with qualifier",
+			functionTarget: "my-func:prod",
+			want:           "my-func",
+		},
+		{
 			name:           "whitespace",
 			functionTarget: "  ",
 			want:           "",

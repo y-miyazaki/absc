@@ -3,6 +3,10 @@
 package resources
 
 import (
+	"time"
+	"slices"
+	"io"
+	"fmt"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -13,6 +17,8 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/scheduler"
+	"github.com/aws/aws-sdk-go-v2/service/sfn"
+	"github.com/aws/aws-sdk-go-v2/service/ecs"
 )
 
 func TestSchedulerCollector_Name(t *testing.T) {
@@ -21,30 +27,6 @@ func TestSchedulerCollector_Name(t *testing.T) {
 	collector := &SchedulerCollector{}
 	if got, want := collector.Name(), "eventbridge_scheduler"; got != want {
 		t.Fatalf("Name() = %q, want %q", got, want)
-	}
-}
-
-func TestExtractAccountIDFromRoleARN(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		roleARN string
-		want    string
-	}{
-		{name: "valid role arn", roleARN: "arn:aws:iam::123456789012:role/sample", want: "123456789012"},
-		{name: "empty", roleARN: "", want: ""},
-		{name: "invalid", roleARN: "arn:aws:iam", want: ""},
-	}
-
-	for i := range tests {
-		tt := tests[i]
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			if got := extractAccountIDFromRoleARN(tt.roleARN); got != tt.want {
-				t.Fatalf("extractAccountIDFromRoleARN() = %q, want %q", got, tt.want)
-			}
-		})
 	}
 }
 
@@ -268,5 +250,93 @@ func TestSchedulerCollector_CollectWithoutTarget(t *testing.T) {
 	}
 	if got := schedules[0]; got.TargetKind != "other" || got.TargetService != "Other" {
 		t.Fatalf("target = %q / %q", got.TargetKind, got.TargetService)
+	}
+}
+
+func TestSchedulerCollector_CollectResolvesTemplatedTargets(t *testing.T) {
+	t.Parallel()
+
+	const (
+		cluster = "arn:aws:ecs:ap-northeast-1:123456789012:cluster/c"
+		taskDef = "arn:aws:ecs:ap-northeast-1:123456789012:task-definition/mine:1"
+		alias   = "arn:aws:states:ap-northeast-1:123456789012:stateMachine:flow:live"
+		role    = "arn:aws:iam::123456789012:role/r"
+	)
+	since := time.Now().UTC().Truncate(time.Hour)
+	tests := []struct {
+		name       string
+		target     string
+		wantRunIDs []string
+	}{
+		{
+			name:       "ecs runs are limited to the task definition",
+			target:     `{"Arn":"` + cluster + `","RoleArn":"` + role + `","EcsParameters":{"TaskDefinitionArn":"` + taskDef + `"}}`,
+			wantRunIDs: []string{"mine"},
+		},
+		{
+			name:       "state machine alias arn is kept",
+			target:     `{"Arn":"` + alias + `","RoleArn":"` + role + `"}`,
+			wantRunIDs: []string{alias},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				operation := r.Header.Get("X-Amz-Target")
+				var body string
+				switch {
+				case r.URL.Path == "/schedules":
+					body = `{"Schedules":[{"Name":"s","GroupName":"default"}]}`
+				case strings.HasSuffix(operation, ".ListTasks"):
+					body = `{"taskArns":["task/c/mine","task/c/other"]}`
+					if request, err := io.ReadAll(r.Body); err != nil || strings.Contains(string(request), "RUNNING") {
+						body = `{"taskArns":[]}`
+					}
+				case strings.HasSuffix(operation, ".DescribeTasks"):
+					body = fmt.Sprintf(`{"tasks":[{"taskArn":"task/c/mine","taskDefinitionArn":"%s","startedAt":%d},{"taskArn":"task/c/other","taskDefinitionArn":"task-definition/other:1","startedAt":%d}]}`, taskDef, since.Unix(), since.Unix())
+				case strings.HasSuffix(operation, ".ListExecutions"):
+					// Echo the requested ARN so the test can see which one was asked for.
+					request, err := io.ReadAll(r.Body)
+					if err != nil {
+						t.Errorf("read request: %v", err)
+					}
+					var input struct {
+						StateMachineArn string `json:"stateMachineArn"`
+					}
+					if err := json.Unmarshal(request, &input); err != nil {
+						t.Errorf("decode request: %v", err)
+					}
+					body = fmt.Sprintf(`{"executions":[{"name":"%s","startDate":%d,"status":"SUCCEEDED"}]}`, input.StateMachineArn, since.Unix())
+				default:
+					body = `{"Name":"s","GroupName":"default","State":"ENABLED","ScheduleExpression":"rate(1 day)","Target":` + tt.target + `}`
+				}
+				if err := json.NewEncoder(w).Encode(json.RawMessage(body)); err != nil {
+					t.Errorf("write response: %v", err)
+				}
+			}))
+			t.Cleanup(server.Close)
+			endpoint := aws.String(server.URL)
+			const region = "ap-northeast-1"
+			creds := aws.AnonymousCredentials{}
+			collector := &SchedulerCollector{
+				region:  region,
+				svc:     scheduler.New(scheduler.Options{BaseEndpoint: endpoint, Region: region, Credentials: creds}),
+				ecsSvc:  ecs.New(ecs.Options{BaseEndpoint: endpoint, Region: region, Credentials: creds}),
+				stepSvc: sfn.New(sfn.Options{BaseEndpoint: endpoint, Region: region, Credentials: creds}),
+			}
+
+			schedules, errs := collector.Collect(context.Background(), CollectOptions{MaxResults: 10, Since: since, Until: since.Add(time.Hour)})
+			if len(errs) != 0 || len(schedules) != 1 {
+				t.Fatalf("Collect() = %d schedules, errors %v", len(schedules), errs)
+			}
+			got := make([]string, 0, len(schedules[0].Runs))
+			for _, run := range schedules[0].Runs {
+				got = append(got, run.RunID)
+			}
+			if !slices.Equal(got, tt.wantRunIDs) {
+				t.Fatalf("run ids = %v, want %v", got, tt.wantRunIDs)
+			}
+		})
 	}
 }

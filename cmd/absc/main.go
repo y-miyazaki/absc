@@ -98,7 +98,7 @@ func main() {
 	l := logger.NewSlogLogger(&logger.SlogConfig{Level: slog.LevelInfo, Format: "text"})
 	app := newApp(l)
 
-	if err := app.Run(context.Background(), os.Args[1:]); err != nil {
+	if err := app.Run(context.Background(), os.Args); err != nil {
 		l.Error("failed to run app", "error", err)
 		os.Exit(1)
 	}

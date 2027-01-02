@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -285,7 +286,7 @@ func (c *ecsCollector) collectRunsFromAPI(ctx context.Context, clusterARN, taskD
 		}
 		for taskIndex := range desc.Tasks {
 			task := desc.Tasks[taskIndex]
-			if taskDefinitionARN != "" && aws.ToString(task.TaskDefinitionArn) != taskDefinitionARN {
+			if taskDefinitionARN != "" && !c.matchesTaskDefinition(taskDefinitionARN, aws.ToString(task.TaskDefinitionArn)) {
 				continue
 			}
 			if startedBy != "" && aws.ToString(task.StartedBy) != startedBy {
@@ -327,7 +328,7 @@ func (c *ecsCollector) filterCloudTrailRuns(allRuns []ecsCloudTrailRun, clusterA
 		if hints.ECSStartedBy != "" && candidate.startedBy != hints.ECSStartedBy {
 			continue
 		}
-		if hints.ECSTaskDefinitionARN != "" && c.normalizeTaskDefinitionARN(candidate.taskDefinitionARN) != c.normalizeTaskDefinitionARN(hints.ECSTaskDefinitionARN) {
+		if hints.ECSTaskDefinitionARN != "" && !c.matchesTaskDefinition(hints.ECSTaskDefinitionARN, candidate.taskDefinitionARN) {
 			continue
 		}
 		matches = append(matches, candidate.run)
@@ -363,6 +364,11 @@ func (*ecsCollector) firstTaskDefinitionARN(tasks []ecsCloudTrailTask) string {
 		}
 	}
 	return ""
+}
+
+func (c *ecsCollector) matchesTaskDefinition(configured, actual string) bool {
+	// Compare families only: runs of earlier revisions stay visible after a redeploy.
+	return path.Base(c.normalizeTaskDefinitionARN(configured)) == path.Base(c.normalizeTaskDefinitionARN(actual))
 }
 
 func (c *ecsCollector) mergeRuns(primaryRuns, fallbackRuns []resourcescore.Run, maxResults int) []resourcescore.Run {

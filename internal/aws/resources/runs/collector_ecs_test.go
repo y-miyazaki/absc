@@ -171,6 +171,20 @@ func TestECSCloudTrailRequired(t *testing.T) {
 	}
 }
 
+func TestFilterECSCloudTrailRunsMatchesFamilyName(t *testing.T) {
+	t.Parallel()
+
+	runs := []ecsCloudTrailRun{{
+		clusterARN:        "c",
+		taskDefinitionARN: "arn:aws:ecs:ap-northeast-1:123456789012:task-definition/fam:3",
+		run:               resourcescore.Run{RunID: "r1"},
+	}}
+	got := (&ecsCollector{}).filterCloudTrailRuns(runs, "c", &TargetHints{ECSTaskDefinitionARN: "fam"}, 10)
+	if len(got) != 1 {
+		t.Fatalf("filterCloudTrailRuns() = %+v, want 1 run", got)
+	}
+}
+
 func TestECSCloudTrailResourceIDs(t *testing.T) {
 	t.Parallel()
 
@@ -258,5 +272,52 @@ func TestECSCollector_CollectRunsFromAPIListsTaskThatFailedToStart(t *testing.T)
 	// The same ARN is listed for both desired statuses.
 	if len(got) == 0 || got[0].Status != "FAILED" || got[0].StartAt != "2026-03-18T01:00:00Z" {
 		t.Fatalf("collectRunsFromAPI() = %+v", got)
+	}
+}
+
+func TestECSCollector_CollectRunsFromAPIMatchesTaskDefinitionForms(t *testing.T) {
+	t.Parallel()
+
+	since := time.Date(testYear, testMonth, testDay, 0, 0, 0, 0, time.UTC)
+	const arnPrefix = "arn:aws:ecs:ap-northeast-1:123456789012:task-definition/"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := `{"taskArns":["arn:aws:ecs:ap-northeast-1:123456789012:task/c/t1"]}`
+		if strings.HasSuffix(r.Header.Get("X-Amz-Target"), ".DescribeTasks") {
+			body = fmt.Sprintf(`{"tasks":[{"taskArn":"arn:aws:ecs:ap-northeast-1:123456789012:task/c/t1","taskDefinitionArn":"%sfam:3","startedAt":%d}]}`, arnPrefix, since.Add(time.Hour).Unix())
+		}
+		if err := json.NewEncoder(w).Encode(json.RawMessage(body)); err != nil {
+			t.Errorf("write response: %v", err)
+		}
+	}))
+	t.Cleanup(server.Close)
+	collector := &ecsCollector{ecsSvc: ecs.New(ecs.Options{
+		BaseEndpoint: aws.String(server.URL),
+		Region:       "ap-northeast-1",
+		Credentials:  aws.AnonymousCredentials{},
+	})}
+
+	tests := []struct {
+		name       string
+		configured string
+		match      bool
+	}{
+		{name: "same revision", configured: arnPrefix + "fam:3", match: true},
+		{name: "other revision", configured: arnPrefix + "fam:2", match: true},
+		{name: "arn without revision", configured: arnPrefix + "fam", match: true},
+		{name: "family", configured: "fam", match: true},
+		{name: "family and revision", configured: "fam:3", match: true},
+		{name: "other family", configured: "fa", match: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := collector.collectRunsFromAPI(context.Background(), "c", tt.configured, "", since, since.Add(24*time.Hour), 10)
+			if err != nil {
+				t.Fatalf("collectRunsFromAPI() error = %v", err)
+			}
+			if (len(got) > 0) != tt.match {
+				t.Fatalf("collectRunsFromAPI(%q) = %+v, want match %v", tt.configured, got, tt.match)
+			}
+		})
 	}
 }

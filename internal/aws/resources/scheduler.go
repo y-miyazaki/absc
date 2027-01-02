@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/aws/arn"
 	"github.com/aws/aws-sdk-go-v2/service/batch"
 	"github.com/aws/aws-sdk-go-v2/service/cloudtrail"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
@@ -239,7 +238,6 @@ func (c *SchedulerCollector) Collect(ctx context.Context, opts CollectOptions) (
 			if target == nil {
 				target = &schedulertypes.Target{}
 			}
-			accountID := extractAccountIDFromRoleARN(aws.ToString(target.RoleArn))
 			targetARN := aws.ToString(target.Arn)
 			targetInput := aws.ToString(target.Input)
 			resolved := resolveSchedulerRunTarget(targetARN, targetInput)
@@ -248,6 +246,10 @@ func (c *SchedulerCollector) Collect(ctx context.Context, opts CollectOptions) (
 			hasBatchParameters := resolved.hasBatchParameters
 			hints := resolved.hints
 			hints.ECSRoleARN = aws.ToString(target.RoleArn)
+			// Templated ECS targets carry the task definition here, not in Input.
+			if target.EcsParameters != nil {
+				hints.ECSTaskDefinitionARN = aws.ToString(target.EcsParameters.TaskDefinitionArn)
+			}
 			if runTargetARN == "" {
 				runTargetARN = targetARN
 			}
@@ -266,10 +268,6 @@ func (c *SchedulerCollector) Collect(ctx context.Context, opts CollectOptions) (
 			}
 			if targetService == "ECS" {
 				targetID = resourceNameFromARN(runTargetARN)
-			}
-			// Fallback: for Step Functions, if runTargetARN was not resolved from input, build it from targetName
-			if targetService == "Step Functions" && runTargetARN == targetARN && targetName != "" && accountID != "" {
-				runTargetARN = fmt.Sprintf("arn:aws:states:%s:%s:stateMachine:%s", c.region, accountID, targetName)
 			}
 			nextInvocationAt := computeSchedulerNextInvocation(detail, nowUTC)
 			scheduleExpr := aws.ToString(detail.ScheduleExpression)
@@ -346,16 +344,6 @@ func resolveSchedulerRunTarget(targetARN, input string) runTargetResolution {
 		return runTargetResolution{}
 	}
 	return runTargetResolution{hasBatchParameters: strings.Contains(lowerARN, ":batch:")}
-}
-
-// extractAccountIDFromRoleARN extracts the AWS account ID from an IAM role ARN.
-// ARN format: arn:aws:iam::123456789012:role/...
-func extractAccountIDFromRoleARN(roleARN string) string {
-	parsed, err := arn.Parse(roleARN)
-	if err != nil {
-		return ""
-	}
-	return parsed.AccountID
 }
 
 // getStringFromJSON returns the first matching string field from a JSON object.

@@ -210,6 +210,11 @@ func (*lambdaCollector) functionName(functionTarget string) string {
 		}
 	}
 	if strings.Contains(trimmed, ":") {
+		// "name:qualifier" is accepted by lambda:Invoke; the log group uses the name only.
+		if !strings.HasPrefix(trimmed, "arn:") {
+			name, _, _ := strings.Cut(trimmed, ":")
+			return name
+		}
 		return helpers.ResourceNameFromARN(trimmed)
 	}
 	return trimmed

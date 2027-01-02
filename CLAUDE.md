@@ -42,6 +42,8 @@ Go のテスト(`internal/exporter/cron_test.go`)には、HTML を変えるた�
 - `</script>`、`<img onerror>`、引用符、日本語を含む値で壊れない。
 - `@@...@@` の置き換え漏れがない。
 
+操作を変えたら、ブラウザのテスト(`internal/exporter/cron_browser_test.go`)にも足す。`chromium` がない環境では skip されるので、skip されたら未確認として報告する(CI では必ず動く)。
+
 見た目や操作を変えたら、ブラウザで開いて次を確認する(Playwright MCP が使えるときはそれを使う)。確認していない項目は、完了報告に書く。
 
 - 幅 1440px と 1920px でタイムラインが見え、コンソールにエラーがない。

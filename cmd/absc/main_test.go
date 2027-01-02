@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"os"
 	"strings"
@@ -126,6 +127,39 @@ func restoreCommandDeps() func() {
 		writeSlotIssuesCSV = originalWriteSlotIssuesCSV
 		writeHTML = originalWriteHTML
 		writeJSON = originalWriteJSON
+	}
+}
+
+func TestMainHandlesFirstArgument(t *testing.T) {
+	// Keeps the run offline if the first argument is dropped and collection starts.
+	t.Setenv("AWS_ACCESS_KEY_ID", "")
+	t.Setenv("AWS_PROFILE", "")
+	t.Setenv("AWS_CONFIG_FILE", os.DevNull)
+	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", os.DevNull)
+	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
+	t.Setenv("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "")
+	t.Setenv("AWS_CONTAINER_CREDENTIALS_FULL_URI", "")
+	t.Setenv("AWS_WEB_IDENTITY_TOKEN_FILE", "")
+
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("os.Pipe() error = %v", err)
+	}
+	origArgs, origStdout := os.Args, os.Stdout
+	t.Cleanup(func() { os.Args, os.Stdout = origArgs, origStdout })
+	os.Args, os.Stdout = []string{"absc", "--version"}, w
+
+	main()
+
+	if err := w.Close(); err != nil {
+		t.Fatalf("w.Close() error = %v", err)
+	}
+	out, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatalf("io.ReadAll() error = %v", err)
+	}
+	if !strings.Contains(string(out), "version "+version) {
+		t.Errorf("main() output = %q, want version", out)
 	}
 }
 
